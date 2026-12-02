@@ -1,0 +1,82 @@
+{
+  "run_id": "28487cfbc7b8",
+  "mission_id": "mission_1",
+  "timestamp": "2026-12-02T09:37:45.251473+00:00",
+  "settings": {
+    "data_collected": "event features only",
+    "processing": "local",
+    "store_raw_video": false,
+    "retention_hours": 0,
+    "consent": "just-in-time opt-in",
+    "deletion_enabled": true,
+    "anonymize_logs": true,
+    "role_based_access": true
+  },
+  "metrics": {
+    "requirements_passed": 8,
+    "requirements_total": 8,
+    "task_utility": 0.84,
+    "privacy_risk_score": 1,
+    "raw_video_stored": false,
+    "retention_hours": 0
+  },
+  "traces": {
+    "requirement_id": [
+      "purpose_minimization",
+      "local_processing",
+      "raw_storage",
+      "retention",
+      "consent",
+      "deletion",
+      "anonymization",
+      "access"
+    ],
+    "requirement": [
+      "Collect event features rather than identifiable raw video",
+      "Raw sensor processing stays on robot",
+      "Raw video is not stored",
+      "Event retention is no more than 24 hours",
+      "Assistance mode uses just-in-time opt-in",
+      "User-accessible deletion is enabled",
+      "Identifiers are removed from event logs",
+      "Logs use role-based access"
+    ],
+    "passed": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "simulation_version": "1.0",
+  "schema_version": 1,
+  "lab_id": "week12_responsible_robotics",
+  "passed": true,
+  "requirements": [
+    {
+      "id": "privacy",
+      "label": "All privacy requirements",
+      "passed": true,
+      "actual": "8/8",
+      "expected": "8/8"
+    },
+    {
+      "id": "utility",
+      "label": "Assistance detection remains usable",
+      "passed": true,
+      "actual": 0.84,
+      "expected": ">= 0.80"
+    },
+    {
+      "id": "risk",
+      "label": "Residual course risk score",
+      "passed": true,
+      "actual": 1,
+      "expected": "<= 1"
+    }
+  ]
+}

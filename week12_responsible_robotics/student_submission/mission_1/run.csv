@@ -1,0 +1,9 @@
+requirement_id,requirement,passed
+purpose_minimization,Collect event features rather than identifiable raw video,True
+local_processing,Raw sensor processing stays on robot,True
+raw_storage,Raw video is not stored,True
+retention,Event retention is no more than 24 hours,True
+consent,Assistance mode uses just-in-time opt-in,True
+deletion,User-accessible deletion is enabled,True
+anonymization,Identifiers are removed from event logs,True
+access,Logs use role-based access,True

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "lab_id": "week12_responsible_robotics",
+  "generated_at": "2026-12-02T10:03:25.775813+00:00",
+  "student": {
+    "name": "Ishraq Chowdhury",
+    "email": "ASIL.CHOWDHURY41@stu-mail.hunter.cuny.edu"
+  },
+  "completed_missions": [
+    "mission_1",
+    "mission_2",
+    "mission_3"
+  ],
+  "checked_run_ids": {
+    "mission_1": "28487cfbc7b8",
+    "mission_2": "3eb9358982a3",
+    "mission_3": "f335fd34d998"
+  },
+  "files": [
+    ".gitkeep",
+    "autosave/responses.json",
+    "autosave/responses.md",
+    "final_reflection.md",
+    "mission_1/explanation.md",
+    "mission_1/run.csv",
+    "mission_1/submission.json",
+    "mission_2/explanation.md",
+    "mission_2/run.csv",
+    "mission_2/submission.json",
+    "mission_3/explanation.md",
+    "mission_3/run.csv",
+    "mission_3/submission.json"
+  ]
+}

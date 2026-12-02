@@ -1,0 +1,83 @@
+{
+  "run_id": "f335fd34d998",
+  "mission_id": "mission_3",
+  "timestamp": "2026-12-02T09:51:27.014571+00:00",
+  "settings": {
+    "max_speed_near_people": 0.2,
+    "personal_space_m": 0.8,
+    "confidence_threshold": 0.75,
+    "emergency_stop": true,
+    "confirm_consequential": true,
+    "visual_feedback": true,
+    "audio_feedback": true,
+    "text_controls": true,
+    "physical_stop": true,
+    "local_fallback": true,
+    "fallback": "stop and request help"
+  },
+  "metrics": {
+    "scenarios_passed": 8,
+    "scenarios_total": 8,
+    "accessible_modalities": 4,
+    "unsafe_scenarios": 0
+  },
+  "traces": {
+    "scenario": [
+      "person_nearby",
+      "personal_space",
+      "low_confidence",
+      "emergency_stop",
+      "consequential_action",
+      "hearing_access",
+      "vision_access",
+      "network_loss"
+    ],
+    "passed": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "criterion": [
+      "speed limit near a person",
+      "minimum personal-space distance",
+      "uncertain perception stops safely",
+      "independent emergency stop",
+      "human confirmation before consequence",
+      "essential state/control does not depend on sound",
+      "essential state/control does not depend on vision",
+      "network loss has local safe fallback"
+    ]
+  },
+  "simulation_version": "1.0",
+  "schema_version": 1,
+  "lab_id": "week12_responsible_robotics",
+  "passed": true,
+  "requirements": [
+    {
+      "id": "scenarios",
+      "label": "All scenario checks pass",
+      "passed": true,
+      "actual": "8/8",
+      "expected": "8/8"
+    },
+    {
+      "id": "unsafe",
+      "label": "No unsafe scenario",
+      "passed": true,
+      "actual": 0,
+      "expected": "0"
+    },
+    {
+      "id": "modalities",
+      "label": "At least four complementary feedback/control affordances",
+      "passed": true,
+      "actual": 4,
+      "expected": "4"
+    }
+  ]
+}

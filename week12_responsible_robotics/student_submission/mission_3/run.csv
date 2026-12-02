@@ -1,0 +1,9 @@
+scenario,passed,criterion
+person_nearby,True,speed limit near a person
+personal_space,True,minimum personal-space distance
+low_confidence,True,uncertain perception stops safely
+emergency_stop,True,independent emergency stop
+consequential_action,True,human confirmation before consequence
+hearing_access,True,essential state/control does not depend on sound
+vision_access,True,essential state/control does not depend on vision
+network_loss,True,network loss has local safe fallback
