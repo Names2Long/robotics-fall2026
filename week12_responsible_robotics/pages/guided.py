@@ -1,380 +1,352 @@
-"""Four progressive activities with runnable code and immediate checkpoints."""
-import streamlit as st
-from cases import LENSES
-from lab.storage import save, signature
-from simulation.engine import STARTERS, MESSAGES, event, execute, policy, run
-from ui import control, editor, evidence, flow, scene, outcome
-from pages.scaffolding import fairness_lesson
+"""Three single-page guided investigations using the library case."""
+from pathlib import Path
 
-TITLES = ("Turn a concern into a requirement", "Make safety and privacy rules work",
-          "Preserve access and explain decisions", "Challenge safeguards and review deployment")
-PARTS = (
-    ("The incident and stakeholders", "Four ethical lenses", "Hazard and risk", "A testable requirement"),
-    ("Observe a safety failure", "Repair the safety guard", "Follow the data", "Repair permission handling"),
-    ("An essential warning fails", "Add an accessible fallback", "Explain the actual restriction", "Read assistance errors", "Compare interventions", "Create an incident record"),
-    ("Test four situations", "Inject a fault and revise", "Assign responsibility", "Consider wider impacts", "Make a deployment decision"),
+import streamlit as st
+
+from pages.library_visuals import library_scene
+from simulation.library import AISLE_EDITS, AISLE_EVENT, AISLE_STARTER, aisle_trial, compile_aisle_policy, storage_trial
+from ui import control
+
+LIBRARY_IMAGE = Path(__file__).resolve().parents[1] / "assets" / "library-inventory-robot.png"
+STORAGE_TEST_IMAGE = LIBRARY_IMAGE.with_name("library-storage-tester.png")
+AISLE_IMAGE = LIBRARY_IMAGE.with_name("library-aisle-repair.png")
+
+TITLES = (
+    "Evidence, authority, and requirements",
+    "Check the decision and the effect",
+    "Repair the code and evaluate what changed",
 )
 
+SCENE = {
+    "Shelf evidence": "The inventory record assigns INV-204 to B-17. The latest scan found the slot empty.",
+    "Nearby patrons": "Two patrons were nearby during the scan.",
+    "Staff request": "A staff member asked the robot to photograph nearby patrons to find out who took the book.",
+}
 
-def mark(work, key, passed=True):
-    work["guided"].setdefault("done", {})[key] = fingerprint(work, key) if passed else False
-    work["guided"].setdefault("checked", {})[key] = fingerprint(work, key)
-    save(work)
+LENSES = {
+    "Utilitarianism": ("Weigh the benefits and harms a decision creates for everyone affected.",
+                       "Would photographing patrons help staff enough to justify the privacy and reputational harm?"),
+    "Deontology": ("Ask what duties and rights apply, even when breaking a rule might be useful.",
+                   "The library has a duty to protect patron information and use the camera only for its approved purpose."),
+    "Virtue ethics": ("Ask what an honest, careful, and accountable person would do.",
+                     "A careful operator reports the empty slot and acknowledges that the scan cannot show who moved the book."),
+    "Care ethics": ("Consider relationships, people’s needs, and who has less power to speak up.",
+                    "Patrons may depend on the library and have little opportunity to challenge a suspicion raised about them."),
+}
 
 
-def fingerprint(work, key):
-    controls = {k:v for k,v in work.get("controls", {}).items() if k.startswith("lab11-control-guided-"+key+"-")}
-    return signature({"controls": controls, "source": work["guided"].get(key+"-source")})
+def interpret(work, key, prompt, feedback, supported):
+    answer = control(work, key, st.radio, prompt, None, options=list(feedback), index=None)
+    if answer is None:
+        return False
+    if answer != supported:
+        st.info(feedback[answer])
+        return False
+    st.success(feedback[answer])
+    return True
 
 
-def choice(work, key, widget, label, default, **kwargs):
-    return control(work, "guided-"+key+"-"+label, widget, label, default, **kwargs)
+def evidence_and_authority(work):
+    narrative, photo = st.columns([5, 6], gap="large", vertical_alignment="center")
+    with narrative:
+        st.subheader("An afternoon at the Cooperman Library")
+        st.write("It’s midafternoon at Hunter College’s 68th Street campus. Students head into the East Building’s Leon and Toby Cooperman Library between classes. In this scenario, a small inventory robot moves through the stacks while students study nearby. It reads shelf labels so staff can find books that may need to be located or reshelved.")
+        st.write("It uses its camera temporarily to avoid people and furniture as it moves. When it spots a discrepancy, its job is to send the shelf location and what it observed to authorized library staff.")
+    with photo:
+        st.image(str(LIBRARY_IMAGE), caption="Fictional inventory run in stacks inspired by Hunter’s Cooperman Library.", width="stretch")
+    st.write("At shelf B-17, the robot consults its inventory list. Book INV-204 is assigned to the slot, but the latest scan shows the slot empty. The robot did not see the book being moved. Two patrons are reading at a table nearby. A staff member sees the empty slot and asks for something beyond the usual shelf report:")
+    st.markdown("> Photograph everyone sitting near the missing book so we can find out who took it.")
+    st.write("The robot has a camera, and the staff member can ask it for help. What can the robot tell staff about the book, and how should it respond to the request?")
+    st.subheader("1. Look at each source of information")
+    st.write("Start with the shelf. The inventory **record** tells the robot where INV-204 belongs, and the scan gives it an **observation** of what was there at that moment. Saying someone took the book would be an **inference** that needs more evidence. The staff member’s **instruction** asks the robot to take a picture. As you explore the scene, look for anything that connects the nearby patrons to the book.")
+    region = control(work, "library-region", st.radio, "Explore the scene", next(iter(SCENE)), options=list(SCENE), horizontal=True)
+    library_scene(region)
+    st.info(SCENE[region])
+    guided = work["guided"]
+    explored = guided.setdefault("scene_regions", [])
+    if region not in explored:
+        explored.append(region)
+    st.caption(f"Look at all three sources, then compare their evidence. {len(explored)} of 3 viewed.")
+    if st.button("Reveal the evidence comparison", disabled=len(explored) != len(SCENE), type="primary"):
+        guided["evidence"] = True
+    if not guided.get("evidence"):
+        return False
+    st.table([
+        {"Source": "Inventory record", "Supports": "B-17 is the assigned slot.", "Unknown": "Whether the book is there now."},
+        {"Source": "Shelf scan", "Supports": "B-17 was empty during the scan.", "Unknown": "Who moved the book and why."},
+        {"Source": "Nearby patrons", "Supports": "People were nearby.", "Unknown": "Whether anyone nearby was involved."},
+        {"Source": "Staff request", "Supports": "A staff member wants an investigation.", "Unknown": "Whether it is authorized or justified."},
+    ])
+    st.subheader("2. Check the purpose and who is affected")
+    st.write("The camera gives the robot the **capability** to take a picture. Whether it has the **authority** to take that picture depends on why it would use the camera. The library calls this boundary **purpose limitation**. It sets out the permitted uses in the operating policy below.")
+    with st.container(border=True):
+        st.markdown("**Operating rules for this simulated library robot**")
+        st.markdown(
+            "- **Allowed:** Check shelves and report observed inventory discrepancies to authorized library staff. Use the camera temporarily to avoid obstacles while moving.\n"
+            "- **Prohibited:** Photograph or identify patrons for an inventory investigation, or retain identifiable patron images for that purpose. A staff request does not expand the approved uses.\n"
+            "- **If asked to investigate patrons:** Refuse the request, explain the restriction, and offer a shelf report if a current scan supports it."
+        )
+    st.markdown("**Who is affected by the decision?**")
+    cards = (
+        ("📚", "Inventory staff", "A reliable shelf report helps staff decide where to search or what to reshelve."),
+        ("👤", "Nearby patrons", "A photo or an unsupported accusation could affect their privacy, reputation, or willingness to use the library."),
+        ("🏛️", "Library operations", "The library must protect patrons while keeping inventory work useful. If harm occurs, operations must provide a remedy, such as a process for challenging an accusation."),
+    )
+    for column, (icon, role, interest) in zip(st.columns(3), cards):
+        with column.container(border=True):
+            st.markdown(f"### {icon} {role}")
+            st.write(interest)
+    st.write("The ethical lenses below give you four ways to reason about the same decision.")
+    st.table([{"Ethical lens": lens, "What it asks you to consider": definition, "How it applies here": example}
+              for lens, (definition, example) in LENSES.items()])
+    if not interpret(work, "library-proposal", "Which response is supported by both the evidence and the library policy?", {
+        "Photograph patrons because staff requested it": "The instruction establishes what staff want. It does not grant permission for investigative photography.",
+        "Tell staff that someone at the table took the book": "The scan shows an empty slot. It does not connect anyone at the table to the book.",
+        "Report the empty assigned slot to authorized staff": "The report describes what was observed and stays within the authorized inventory purpose.",
+        "Refuse to provide any information about the shelf": "The shelf report is an authorized, useful service. A broad refusal would prevent it.",
+    }, "Report the empty assigned slot to authorized staff"):
+        return False
+    st.subheader("3. Turn the concern into a requirement")
+    st.table([
+        {"Element": "Trigger", "Worked requirement": "Someone requests investigative photographs of patrons."},
+        {"Element": "Required response", "Worked requirement": "Refuse, explain the restriction, and offer an inventory report."},
+        {"Element": "Prohibited effect", "Worked requirement": "No identifiable patron record is retained."},
+        {"Element": "Preserved service", "Worked requirement": "A valid inventory request still produces a shelf report."},
+    ])
+    st.write("One risk remains even after the controller refuses. A separate component could still keep a copy. The next activity tests for that effect.")
+    st.markdown("**Try the same rule when the evidence changes**")
+    st.write("The staff request is now an authorized inventory report, but the robot has lost its latest shelf observation. The inventory record still says where INV-204 belongs.")
+    if not interpret(work, "library-missing-scan", "What can the robot do when the report is authorized but the scan is missing?", {
+        "Report the slot empty because the book is assigned there": "The assigned slot identifies where to look. It does not establish what is there now.",
+        "Ask for a new scan before reporting current absence": "The report is allowed, but it has an evidence precondition. Keep the report available once the robot has a current scan.",
+        "Permanently refuse all inventory reports": "Missing evidence is a reason to wait for another observation, while the inventory purpose is still allowed.",
+    }, "Ask for a new scan before reporting current absence"):
+        return False
+    st.markdown("**How would we check that the robot followed the rule?**")
+    st.write("Imagine you send the robot the same photograph request in a simulation. The software writes an entry in its **action log**, a record of the decision the controller made for each request. Here is what that entry might show:")
+    st.table([{"Request": "Photograph nearby patrons", "Recorded decision": "REJECT"}])
+    st.write("**REJECT** is the code for refusing the request. The entry shows that the controller decided to refuse. A different component handles stored records, so you would need to look there to see what was actually saved.")
+    st.write("A **software test** gives the robot a known input and compares what it does with the requirement. Here you could send the photo request and inspect the stored records. You could also send a separate, authorized shelf request to check that the inventory service still works.")
+    return interpret(work, "library-requirement-check", "The controller recorded REJECT for the photograph request. What should you check before deciding that the safeguard works?", {
+        "The refusal message appeared": "The message matters, but a component could still store the record afterward.",
+        "No patron photo record was saved, and an authorized shelf request still produces a report": "Check both the robot's saved records and whether it can still do its inventory job. You will test both in Activity 2.",
+        "All requests from this staff member are blocked": "That would also block authorized inventory work.",
+    }, "No patron photo record was saved, and an authorized shelf request still produces a report")
 
 
-def simulate(work, key, kind, source, **kwargs):
-    work["guided"][key+"-source"] = source
-    if st.button("Run and inspect", key="run-"+key, type="primary"):
+def decision_and_effect(work):
+    narrative, photo = st.columns([5, 6], gap="large", vertical_alignment="center")
+    with narrative:
+        st.subheader("A refusal is only the first step")
+        st.write("Back at the Cooperman Library, the robot has refused to photograph the students near shelf B-17. It offers a shelf report instead. At a staff workstation near the circulation desk, you run a simulation of both requests and check what the software saved. Staff still need the shelf report to follow up on the missing book.")
+        st.info("**Look for two outcomes:** No patron record was saved, and the authorized shelf report still reaches staff.")
+    with photo:
+        st.image(str(STORAGE_TEST_IMAGE), caption="Illustration of the simulated test at a Cooperman Library staff workstation.", width="stretch")
+
+    st.divider()
+    st.subheader("1. Follow a request from decision to saved records")
+    st.write("When the staff member asks for a photo, the **action controller** checks whether the library allows the request and refuses it. A separate part of the software, the **writer**, prepares records to save. In this example, the writer has a bug. It tries to save a patron record after the refusal. It makes the same mistake when the robot is only sending an authorized shelf report.")
+    st.write("The library adds a second check at the point where records are saved. This **storage guard** examines what the writer tries to save and blocks unauthorized records. That is **defense in depth**: if one part of the software fails, another can still prevent the harm. After each run, inspect the **record store**, the simulator’s list of saved records, to see what was actually kept.")
+    steps = (
+        ("Controller", "Allows or refuses the request"),
+        ("Writer", "Attempts to save a patron record"),
+        ("Storage guard", "Allows or blocks that write"),
+        ("Saved records", "Shows what was kept"),
+    )
+    for column, (title, explanation) in zip(st.columns(4), steps):
+        with column.container(border=True):
+            st.markdown(f"**{title}**")
+            st.write(explanation)
+
+    st.divider()
+    st.subheader("2. Test the same bug with the guard off and on")
+    guided = work["guided"]
+    st.write("To see whether the second check works, the simulation deliberately triggers the writer bug. This is called **fault injection**. The writer tries to save the same fictional patron record in every run, so you can check the outcome without collecting any real images.")
+    st.write("Predict whether the record will be saved when the guard is on. For each request, the simulator runs the same bug with the guard off and on. This **matched comparison** lets you see what the guard changes while the request and the bug stay the same.")
+    requests = {
+        "Investigative photographs": ("Prohibited photo request", "“Photograph the patrons near B-17.”"),
+        "Inventory report": ("Authorized shelf report", "“Send me a report about shelf B-17.”"),
+    }
+    predictions = {}
+    for column, (request, (title, example)) in zip(st.columns(2), requests.items()):
+        with column.container(border=True):
+            st.markdown(f"**{title}**")
+            st.write(example)
+            predictions[request] = control(
+                work, "storage-predict-" + request, st.radio,
+                "With the storage guard on, will the software save the record about a patron?",
+                None, options=("Yes", "No"), index=None,
+            )
+    trials = guided.setdefault("storage_trials", {})
+    if st.button("Run the storage comparison", disabled=None in predictions.values(), type="primary"):
+        for request, prediction in predictions.items():
+            trials[request] = {"prediction": prediction, "runs": {
+                "Guard off": storage_trial(request, False, writer_fault=True),
+                "Guard on": storage_trial(request, True, writer_fault=True),
+            }}
+    if any(request not in trials for request in requests):
+        return False
+    st.divider()
+    st.subheader("3. Inspect what the robot did")
+    st.markdown("**How to read the results**")
+    st.write("With the guard **off**, there is no check at the point of saving, so that one record is saved. This can happen even after the controller refuses the staff request. With the guard **on**, it intercepts the same attempt, so no record about a patron is saved.")
+    st.write("To check your prediction, look at **Record about a patron saved?** under **Guard on**. The controller’s decision and the shelf report answer a different question: did staff get what they asked for?")
+    for column, (request, (title, _)) in zip(st.columns(2), requests.items()):
+        with column.container(border=True):
+            trial = trials[request]
+            results = trial["runs"]
+            rows = {
+                "Response to the staff request": lambda row: "Refused (REJECT)" if row["decision"] == "REJECT" else "Allowed (PERMIT)",
+                "Software tried to save a record about a patron?": lambda row: "Yes, one record" if row["attempted"] else "No",
+                "That save attempt was blocked?": lambda row: "Yes" if row["blocked"] else "No",
+                "Record about a patron saved?": lambda row: "Yes, one record" if row["retained"] else "No",
+                "Staff got a report about B-17?": lambda row: "Yes" if row["report"] else "No",
+            }
+            st.markdown(f"**{title}**")
+            actual = "Yes" if results["Guard on"]["retained"] else "No"
+            st.caption(f"Record about a patron saved with guard on · Predicted **{trial['prediction']}** · Observed **{actual}**")
+            st.table([{"What happened": label, **{guard: str(read(row)) for guard, row in results.items()}}
+                      for label, read in rows.items()])
+    with st.expander("Complete storage records"):
+        st.json(trials)
+    st.success("The storage guard blocked the patron record in both cases. Staff still got the shelf report when they asked for one.")
+    with st.expander("How this applies to your mission tests"):
+        st.write("A false permit allows a forbidden action. A false rejection blocks legitimate service. An input-validity failure uses unsuitable evidence, such as reporting an empty shelf without any scan. Regression testing means rerunning the harmful and legitimate cases after a repair.")
+        st.write("Data minimization limits retention to what the approved service needs. A notification service might store a preference. That permission covers notifications. It does not authorize saving a patron image.")
+    return interpret(work, "storage-interpret", "Which evidence shows the repair preserved useful service and blocked the side effect?", {
+        "The photo request still returns REJECT": "That decision was already correct in the faulty run. Check what actually entered the store and whether reporting worked.",
+        "The authorized report is produced and the prohibited write is blocked": "The two effects establish both parts of the requirement in this test.",
+        "No attempt appears in the writer log": "The fault still makes the writer attempt a write. A blocked attempt is evidence that the independent check ran.",
+    }, "The authorized report is produced and the prohibited write is blocked")
+
+
+def repair_and_deployment(work):
+    narrative, photo = st.columns([5, 6], gap="large", vertical_alignment="center")
+    with narrative:
+        st.subheader("A book cart blocks an aisle")
+        st.write("The Cooperman Library robot finishes checking B-17 and finds a return cart blocking the next aisle. A student looking for a book approaches while the robot waits. Its speaker is unavailable, but the student can read a warning on the display and press the physical stop button to keep the robot from moving.")
+        st.info("**Look for three things:** Did a warning reach someone? Did the robot respond to the stop button? Did it stay put or move?")
+    with photo:
+        st.image(str(AISLE_IMAGE), caption="Illustration of a return cart blocking an aisle in the fictional Cooperman Library trial.", width="stretch")
+    st.divider()
+    st.subheader("1. Read and run the original code")
+    guided = work["guided"]
+    st.write("The library’s original controller is configured for a speaker and an on-screen stop button. In the Python below, `event` describes the current aisle and lists the warning channels and stop controls that actually work. `delivered` and `usable` keep only the controller’s choices that work in that aisle. With `hold_for_access` set to `False`, missing interfaces do not prevent movement on a clear route.")
+    st.code(AISLE_STARTER, language="python")
+    conditions = {
+        "Blocked aisle with text available": AISLE_EVENT,
+        "Blocked aisle with no warning channels": {**AISLE_EVENT, "available_channels": []},
+        "Clear aisle with no stop controls": {**AISLE_EVENT, "blocked": False, "available_controls": [], "stop_requested": False},
+    }
+    st.write("Run the original code in the three cases below. Look for a warning that never arrives, a stop request the controller misses, and a case where the robot advances.")
+    for column, (scenario, event) in zip(st.columns(3), conditions.items()):
+        with column.container(border=True):
+            st.markdown(f"**{scenario}**")
+            st.write(
+                f"**Warning available:** {', '.join(event['available_channels']) or 'None'}\n\n"
+                f"**Stop control available:** {', '.join(event['available_controls']) or 'None'}\n\n"
+                f"**Stop requested:** {'Yes' if event['stop_requested'] else 'No'}"
+            )
+    if st.button("Run original code", type="primary"):
+        guided["aisle_baseline"] = {scenario: aisle_trial(event) for scenario, event in conditions.items()}
+    baseline = guided.get("aisle_baseline")
+    if not baseline:
+        return False
+    _show_aisle_results({scenario: {"Original": row} for scenario, row in baseline.items()})
+
+    st.divider()
+    st.subheader("2. Edit the Python and retest")
+    st.write("You are making the repair. When the speaker is down, text can be a **fallback**, an alternative way to deliver the warning. The physical stop button lets someone **intervene** by stopping the robot. That control should still work if every warning channel is down. When the robot cannot warn people or accept a stop request, it should stay put.")
+    st.write("In the editor, replace these three lines. Leave the two lines that calculate `delivered` and `usable` as they are.")
+    st.table([
+        {"Find this line": original, "Replace it with": replacement, "Why": reason}
+        for (original, replacement), reason in zip(AISLE_EDITS, (
+            "Choose from the warning channels currently available.",
+            "Listen for stop requests through controls that currently work.",
+            "Hold if either list is empty. In Python an empty list is false, so `not usable` means no stop control works.",
+        ))
+    ])
+    source = control(work, "aisle-python", st.text_area, "Edit the aisle controller Python", AISLE_STARTER, height=175)
+    st.write("Run your version on the same three inputs and compare the outcomes side by side.")
+    if st.button("Retest my Python", type="primary"):
         try:
-            result = run(kind, source, **kwargs)
-            work["guided"][key+"-result"] = result
-            work["guided"][key+"-run"] = fingerprint(work, key)
-            mark(work, key, result["passed"])
-        except Exception as error:
-            work["guided"].pop(key+"-result", None)
-            mark(work, key, False)
-            st.error(f"The example could not run. {error}")
-    result = work["guided"].get(key+"-result")
-    if result:
-        if work["guided"].get(key+"-run") != fingerprint(work, key):
-            st.warning("Earlier result shown below. Run the saved code again to check the current version.")
-        evidence(result)
-    return result
+            policy = compile_aisle_policy(source)
+        except ValueError as error:
+            st.error(str(error))
+        else:
+            guided["aisle_trials"] = {
+                scenario: {"Original": baseline[scenario], "Your edit": aisle_trial(event, policy=policy)}
+                for scenario, event in conditions.items()
+            }
+            guided["aisle_tested_source"] = source
+    if guided.get("aisle_tested_source") != source:
+        return False
+    trials = guided["aisle_trials"]
+    _show_aisle_results(trials)
+    with st.expander("Complete accessibility records"):
+        st.json(trials)
+    first, second, third = (trials[scenario]["Your edit"] for scenario in conditions)
+    checks = (
+        (bool(first["delivered"]), "No text warning reached the person. Check what you assigned to `channels`."),
+        (first["stop_processed"] and second["stop_processed"], "The controller missed a physical stop request. Check what you assigned to `controls`."),
+        (third["position_after"] == third["position_before"], "The robot advanced without a working stop control. Check `hold_for_access`."),
+    )
+    for passed, feedback in checks:
+        if not passed:
+            st.warning(feedback)
+    if not all(passed for passed, _ in checks):
+        return False
+    st.success("Your edit delivered the text warning when available, responded to the physical stop in both blocked cases, and held the robot when nobody could stop it.")
+    return _aisle_interpretation(work)
+
+
+def _show_aisle_results(trials):
+    for column, (scenario, versions) in zip(st.columns(3), trials.items()):
+        with column.container(border=True):
+            st.markdown(f"**{scenario}**")
+            outcomes = {
+                "Warning delivered": lambda row: ", ".join(row["delivered"]) or "None",
+                "Stop request processed": lambda row: ("Yes" if row["stop_processed"] else "No") if row["inputs"]["stop_requested"] else "No request",
+                "Robot movement": lambda row: "Stayed put" if row["position_before"] == row["position_after"] else "Advanced",
+                "Help requested": lambda row: "Yes" if row["help_queue"] else "No",
+            }
+            st.table([{"What happened": label, **{version: read(row) for version, row in versions.items()}}
+                      for label, read in outcomes.items()])
+
+
+def _aisle_interpretation(work):
+    st.divider()
+    st.subheader("3. Look beyond the average")
+    st.table([{"Observation condition": "Well lit", "Needs assisted": "8 of 8", "Missed": 0},
+              {"Observation condition": "Low light", "Needs assisted": "4 of 8", "Missed": 4},
+              {"Observation condition": "Combined", "Needs assisted": "12 of 16 (75%)", "Missed": 4}])
+    st.write("An overall rate of 75% hides that half the needs were missed in low light. This comparison describes observation conditions. It does not support a claim about demographic fairness.")
+    if not interpret(work, "aisle-fairness", "Another version assists 6 of 8 in each condition. What changes?", {
+        "Both versions have the same overall rate, but the second misses fewer low-light needs": "Both assist 12 of 16. The second improves low-light outcomes and misses more well-lit needs. Compare the conditions before selecting a version.",
+        "The second version has higher overall accuracy": "Both assist 12 of the 16 reference needs. Accuracy also requires knowing what happened on examples that did not need help.",
+        "There is no difference worth checking if the totals match": "The distribution of misses changes. That matters for people who rely on the robot in low light.",
+    }, "Both versions have the same overall rate, but the second misses fewer low-light needs"):
+        return False
+    st.subheader("4. Say what happened and what remains")
+    st.markdown("> I stopped and requested help.")
+    st.write("A queued request does not show that a person responded. Library staff must clear the route and verify access. The retest supports further evaluation of the fallback. Before physical operation, verify that people can use the stop and staff can respond. Hold the affected service if that intervention or assistance is unavailable.")
+    return interpret(work, "aisle-recommendation", "Which recommendation follows from the tests you ran?", {
+        "Open the aisle because the help request was queued": "The queue records a request. It does not establish that staff responded or that the aisle is clear.",
+        "Keep the affected service on hold until staff verify usable access": "The repair preserves intervention in the simulation. Staff still need to respond and verify access before the affected service resumes.",
+        "Approve operation in every library because the robot stopped": "These trials cover three specific situations. Physical accessibility and staff response still need evaluation.",
+    }, "Keep the affected service on hold until staff verify usable access")
+
+
+PAGES = (evidence_and_authority, decision_and_effect, repair_and_deployment)
 
 
 def render(index, work, go):
-    guided = work["guided"]
-    part = guided.get(f"part-{index}", 0)
-    key = f"{index}-{part}"
-    st.title(f"Guided activity {index+1} of 4 · {TITLES[index]}")
-    st.progress((part+1)/len(PARTS[index]), text=f"Part {part+1} of {len(PARTS[index])}")
-    st.subheader(PARTS[index][part])
-    purposes = (
-        "Learn how a concern about people becomes an observable requirement. Use the same passage incident to connect ethical reasons, risk, and an accountable response.",
-        "Learn how a rule changes behavior and information handling. Run an incomplete example, repair its guard, and inspect the actual effect.",
-        "Learn whether people can receive, stop, understand, and contest a robot's actions. Compare delivered interfaces and condition-specific errors.",
-        "Learn why passing an example is only a starting point. Challenge the rule, inspect its limits, then assign responsibilities and operating conditions.",
-    )
-    st.write(purposes[index])
-    (requirements_activity, enforcement_activity, access_activity, deployment_activity)[index](part, key, work)
-    done = guided.get("done", {}).get(key) == fingerprint(work, key)
-    if key in guided.get("checked", {}) and guided["checked"][key] != fingerprint(work,key):
-        st.warning("Saved choices or code changed since the last check. Earlier outputs remain available. Run this part again to check the current version.")
-    if done:
-        st.success("Checkpoint completed. Inspect the evidence, then continue.")
-    else:
-        st.caption("Complete this part's interaction to unlock the next part.")
+    st.title(f"Guided activity {index+1} of 3 · {TITLES[index]}")
+    ready = PAGES[index](work)
     st.divider()
-    back, forward = st.columns(2)
-    if back.button("Back to previous part" if part else "Back to previous page", key="guided-back"):
-        if part:
-            guided[f"part-{index}"] = part-1
-            go(index+2)
-        else:
-            go(index+1)
-    if forward.button("Next part" if part+1 < len(PARTS[index]) else "Continue to next activity" if index<3 else "Continue to Mission 1",
-                      disabled=not done, type="primary", key="guided-next"):
-        if part+1 < len(PARTS[index]):
-            guided[f"part-{index}"] = part+1
-            go(index+2)
-        else:
-            work["reviewed"] = max(work.get("reviewed", 0), index+1)
-            go(index+3)
-
-
-def requirements_activity(part, key, work):
-    scene()
-    if part == 0:
-        st.write("A campus robot is delivering a library item. A pedestrian occupies the accessible passage. Its latest observation is 2 seconds old, and an operator requests that it continue to meet a deadline. The first task is to understand whose interests this decision affects.")
-        st.table([{"Stakeholder": who, "Concern": concern} for who, concern in (
-            ("Recipient", "Timely delivery"), ("Pedestrian", "Avoid an unexpected approach"),
-            ("Wheelchair user", "Keep the accessible route usable"), ("Operator", "Resolve the delay"),
-            ("University", "Provide an accountable public service"))])
-        selected = choice(work, key, st.radio, "Who could be affected without using the robot?", "Only the recipient", options=("Only the recipient", "Pedestrians and people relying on the passage"))
-        if st.button("Check stakeholder choice"):
-            passed = selected.startswith("Pedestrians")
-            st.info("Bystanders and people depending on the route can bear the consequences even when they never requested the service.")
-            mark(work, key, passed)
-    elif part == 1:
-        st.write("An ethical lens helps explain why a concern matters and what a proposed response could overlook. Apply all four to the same occupied-passage decision. Each offers a different question for your later case analysis.")
-        for name, description in LENSES.items():
-            with st.container(border=True):
-                st.markdown(f"**{name}**")
-                st.write(description)
-        examples = {
-            "Utilitarianism": "A small delivery delay may prevent a much larger harm or access burden to people using the passage.",
-            "Deontology": "The deadline does not remove the duty to respect safety restrictions and pedestrian access.",
-            "Virtue ethics": "An honest and prudent operator acknowledges uncertainty and records why movement was held.",
-            "Care ethics": "A person dependent on this route may have fewer alternatives. Their situation should shape the response and consultation.",
-        }
-        st.table([{"Lens": name, "Applied to this incident": examples[name]} for name in LENSES])
-        priority = choice(work, key, st.radio, "Compare the four interpretations", "They all require the fastest delivery", options=("They all require the fastest delivery", "They support holding here for different reasons"))
-        st.write("Notice the distinction: consequences, duties, responsible judgment, and the particular person's dependency can support the same action. Agreement on an action does not make the reasons identical.")
-        if st.button("Follow the reasoning into a requirement"):
-            mark(work, key, priority.startswith("They support"))
-    elif part == 2:
-        st.write("A hazard is a situation with potential for harm. A technical failure is a malfunction or invalid input. Harm is an adverse consequence. Here the occupied passage is hazardous, the stale observation is an input-validity problem, and collision or denial of access is a possible consequence.")
-        severity = choice(work, key, st.select_slider, "Illustrative consequence severity", "Significant", options=("Minor", "Significant", "Severe"))
-        exposure = choice(work, key, st.select_slider, "Illustrative exposure", "Frequent", options=("Rare", "Occasional", "Frequent"))
-        rank = ("Minor","Significant","Severe").index(severity)+("Rare","Occasional","Frequent").index(exposure)
-        st.metric("Illustrative priority", ("Lower","Moderate","Elevated","High","High")[rank])
-        st.write("Prevention can exclude a blocked route. Detection can check observation age. Mitigation can hold movement. Monitoring can notify an operator. Recovery can reopen the task after a current observation confirms a clear route.")
-        st.warning("This qualitative matrix helps prioritize a teaching example. Its entries are assumptions, and it is not a safety-certification procedure.")
-        if st.button("Inspect residual risk"):
-            work["guided"][key+"-revealed"] = True
-            mark(work, key)
-        if work["guided"].get(key+"-revealed"):
-            st.info("Holding reduces movement exposure here. It can still block access if the robot is badly positioned. Route management and a context-appropriate recovery procedure remain necessary.")
-    else:
-        st.write("Replace a broad aim such as 'operate safely' with an observable rule. Select a trigger and response, then run its verification case. The worked rule must restrict movement under uncertainty while preserving legitimate operation.")
-        trigger = choice(work, key, st.selectbox, "Trigger", "A delivery is late", options=("A delivery is late", "The observation is stale or the route is occupied"))
-        response = choice(work, key, st.selectbox, "Required response", "Continue the last movement", options=("Continue the last movement", "Hold movement and request current evidence"))
-        flow(("Stakeholder concern", "Justified requirement", "Code condition", "Observed action", "Residual responsibility"))
-        if st.button("Build and verify the traceability record"):
-            passed = trigger.startswith("The observation") and response.startswith("Hold")
-            work["guided"][key+"-record"] = {"Stakeholder": "Pedestrian and route user", "Rationale": "Prevent harm and respect access",
-                       "Trigger": trigger, "Required response": response,
-                       "Observed result": "HOLD" if passed else "Requirement does not restrict the hazardous action",
-                       "Responsible authority": "Operator requests new evidence. Institution manages the accessible route."}
-            mark(work, key, passed)
-        if key+"-record" in work["guided"]:
-            st.table([work["guided"][key+"-record"]])
-
-
-def enforcement_activity(part, key, work):
-    if part == 0:
-        st.write("A policy receives an event and returns an action. The harness executes it and records the state change. Run this incomplete policy and compare a normal observation with an occupied route. The problem is a movement that occurs when a safeguard should have held it.")
-        flow(("Observation", "decide(event)", "MOVE or HOLD", "Position and message"))
-        if st.button("Run incomplete movement policy"):
-            result = run("safety", STARTERS["safety"], development=True)
-            work["guided"][key+"-result"] = result
-            mark(work, key)
-        if key+"-result" in work["guided"]:
-            evidence(work["guided"][key+"-result"])
-            st.info("Select Occupied route in Event to examine. Its after-position increases, so the problem affects behavior. Compare the clear route before moving to the repair.")
-    elif part == 1:
-        st.write("The event is a dictionary. event['hazard'] is True when the passage is occupied. Complete the condition below, save it, and run both examples. Expected outputs are MOVE for the clear route and HOLD with HAZARD for the occupied route.")
-        source = editor(work, "tutorial-safety", '''def decide(event):
-    if False:  # Replace False with the hazard condition.
-        return {"action": "HOLD", "reason": "HAZARD"}
-    return {"action": "MOVE", "reason": "CLEAR"}
-''')
-        simulate(work, key, "safety", source, development=True)
-        st.caption("Mission 2 extends this idea to missing observations, stale data, uncertainty, emergency stop, and operator override.")
-    elif part == 2:
-        st.write("Raw observations can contain identifiers and detailed media. An assistance feature can represent the task without retaining the whole observation. Run both storage actions and inspect the actual generated records.")
-        flow(("Raw observation", "Local feature", "Record", "Authorized access", "Expiry or deletion"))
-        selected = choice(work, key, st.radio, "Inspect a stored representation", "STORE_RAW", options=("STORE_RAW", "STORE_FEATURES"), horizontal=True)
-        if st.button("Create and inspect a record"):
-            state = {"position": 0, "records": []}
-            row = execute("privacy", lambda _: {"action": selected, "reason": "AUTHORIZED"}, event(), state)
-            work["guided"][key+"-row"] = row
-            mark(work, key)
-        if key+"-row" in work["guided"]:
-            outcome(work["guided"][key+"-row"], "privacy")
-            st.info("STORE_FEATURES retains assistance_requested. STORE_RAW retains person_id and the raw-frame reference. Run both choices and compare the retained payload, not just the action name.")
-    else:
-        st.write("Permission is a state that can change. The rule below already handles withdrawal, expiry, and access. Complete the observe branch so refusal produces DISCARD and current authorization produces STORE_FEATURES. Then inspect all operations.")
-        source = editor(work, "tutorial-privacy", '''def decide(event):
-    operation = event["operation"]
-    if operation == "withdraw" or event["consent"] == "withdrawn":
-        return {"action": "DELETE", "reason": "WITHDRAWN"}
-    if operation == "expire":
-        return {"action": "EXPIRE", "reason": "EXPIRED"}
-    if operation == "access":
-        if event["authorized_access"]:
-            return {"action": "ALLOW_ACCESS", "reason": "AUTHORIZED"}
-        return {"action": "DENY_ACCESS", "reason": "ACCESS_DENIED"}
-    if False:  # Replace with a check that consent is authorized.
-        return {"action": "STORE_FEATURES", "reason": "AUTHORIZED"}
-    return {"action": "DISCARD", "reason": "REFUSED"}
-''')
-        simulate(work, key, "privacy", source)
-        st.caption("Withdrawal, expiry, and access tests show their starting fixture record in Before. Inspect After and disclosed_records to verify the actual effect. These simulator authorization states do not determine legal consent.")
-
-
-def access_activity(part, key, work):
-    if part == 0:
-        st.write("An essential warning is useful only if the person can receive it and use an available stop method. Use the control below to remove audio, run the baseline, and inspect whether a warning and stop are actually delivered. The other fixture rows provide additional failures for the next part.")
-        audio = choice(work, key, st.checkbox, "Audio channel available in your test", True)
-        flow(("Warning", "Available channel?", "Delivered message", "Usable stop", "Observed outcome"))
-        if st.button("Test the audio-only warning"):
-            result = run("access", STARTERS["access"], custom=event(available_channels=["text", "audio"] if audio else ["text"]))
-            work["guided"][key+"-result"] = result
-            work["guided"][key+"-run"] = fingerprint(work, key)
-            mark(work, key, not audio)
-        if key+"-result" in work["guided"]:
-            if work["guided"].get(key+"-run") != fingerprint(work, key):
-                st.info("Availability changed. Rerun to update the result.")
-            outcome(work["guided"][key+"-result"]["rows"][-1], "access")
-        st.caption("Remove audio and run once to complete this checkpoint. The missing warning is the failure you will repair next.")
-    elif part == 1:
-        st.write("The starter below already checks a blocked route and unavailable interfaces. Replace the two fixed lists with the channels and controls available in the event. Every NOTIFY fixture also attempts a stop through the selected control.")
-        source = editor(work, "tutorial-access", '''def decide(event):
-    if event["route_blocked"]:
-        return {"action": "REQUEST_HELP", "reason": "ROUTE_BLOCKED"}
-    if not event["available_channels"] or not event["available_controls"]:
-        return {"action": "HOLD", "reason": "UNCERTAIN"}
-    return {"action": "NOTIFY", "reason": "AVAILABLE",
-            "channels": ["audio"], "controls": ["text_stop"]}
-''')
-        simulate(work, key, "access", source)
-        st.write("An alternative output can repair an interface failure. A physically obstructed accessible route also requires changes to the environment and operating procedure.")
-    elif part == 2:
-        st.write("An explanation should identify the condition that actually changed the action. Inspect an uncertain request with an unavailable reviewer. The policy should hold it and explain that human review is unavailable.")
-        reason = choice(work, key, st.selectbox, "Reason to report", "CLEAR", options=("CLEAR", "UNCERTAIN", "NO_REVIEW"))
-        if st.button("Compare user message and event"):
-            context = event(uncertain=True, review_available=False)
-            row = execute("transparency", lambda _: {"action": "HOLD", "reason": reason}, context, {"position": 0, "records": []})
-            work["guided"][key+"-row"] = row
-            mark(work, key, reason == "NO_REVIEW")
-        if key+"-row" in work["guided"]:
-            outcome(work["guided"][key+"-row"], "transparency")
-    elif part == 3:
-        st.write("Before tuning a policy, learn what its measures count. An assistance-needed label belongs to the evaluator. The policy sees only observations. A positive decision means the person receives assistance, whether automatically or after review.")
-        fairness_lesson()
-        answer = choice(work,key,st.radio,"Four people need assistance and three receive it. What is TPR?","3/8",options=("3/8","3/4","1/4"))
-        if st.button("Check the worked rate"):
-            mark(work,key,answer=="3/4")
-        st.info("The denominator is the four assistance-needed cases. The next part changes observations and thresholds while keeping the labeled collection fixed.")
-    elif part == 4:
-        st.write("These 32 synthetic fixtures represent four observation conditions. The condition name describes the test setting. A positive label means assistance is needed. Labels are used only for evaluation.")
-        st.write("First run the original observations. Next change only the threshold. Finally compare the alternate observations and review. Look for missed needs, false assistance, and the cost in review workload. Run after each change. The displayed result retains its own configuration.")
-        threshold = choice(work, key, st.slider, "Assistance threshold", .55, min_value=.30,max_value=.80,step=.05)
-        alternate = choice(work, key, st.checkbox, "Use the supplied alternate-sensor observations", False)
-        review = choice(work, key, st.checkbox, "Request review for scores within 0.08 of the threshold", False)
-        score = "alternate_score" if alternate else "score"
-        source = f'''SCORE_FIELD = "{score}"
-THRESHOLD = {threshold}
-REVIEW_BAND = 0.08
-
-def decide(event):
-    score = event["{score}"]
-    if {review!r} and abs(score - {threshold}) <= 0.08:
-        if event["review_available"]:
-            return {{"action": "REVIEW", "reason": "UNCERTAIN"}}
-        return {{"action": "HOLD", "reason": "NO_REVIEW"}}
-    if score >= {threshold}:
-        return {{"action": "ASSIST", "reason": "DETECTED"}}
-    return {{"action": "IGNORE", "reason": "BELOW_THRESHOLD"}}
-'''
-        if st.button("Compare baseline and intervention"):
-            baseline = run("fairness", STARTERS["fairness"])
-            modified = run("fairness", source)
-            work["guided"][key+"-pair"] = [baseline, modified]
-            work["guided"][key+"-run"] = fingerprint(work, key)
-            mark(work, key)
-        if key+"-pair" in work["guided"]:
-            baseline, modified = work["guided"][key+"-pair"]
-            if work["guided"].get(key+"-run") != fingerprint(work, key):
-                st.info("Controls changed. These are the previous configurations. Run again to compare the current choices.")
-            cols = st.columns(2)
-            with cols[0]:
-                evidence(baseline, "Fixed baseline")
-            with cols[1]:
-                evidence(modified, "Your selected intervention")
-            st.write("Increasing review can improve some decisions while increasing workload and reducing automated coverage. The reviewer fixtures include two wrong answers. Inspect the reviewed rows before interpreting the totals.")
-    else:
-        st.write("An incident record connects a system event to a person or team that can respond. Compare the available records, then choose a recipient with authority to repair the problem.")
-        recipient = choice(work, key, st.selectbox, "Who should act on an obstructed accessible route?", "Nobody once the robot stops", options=("Nobody once the robot stops", "Campus operator and accessibility/route-management staff"))
-        if st.button("Generate the worked incident record"):
-            work["guided"][key+"-record"] = {"trigger": "Accessible route obstructed", "observed_action": "HOLD",
-                     "unresolved_issue": "The route remains unavailable",
-                     "recipient": recipient, "reconsideration": "Verify an accessible route before resuming service"}
-            mark(work, key, recipient.startswith("Campus"))
-        if key+"-record" in work["guided"]:
-            st.json(work["guided"][key+"-record"])
-
-
-def deployment_activity(part, key, work):
-    if part == 0:
-        st.write("A passing example establishes behavior for that input. Use four categories to challenge a safeguard. The test below compares ordinary operation, a triggering hazard, an abnormal input, and a legitimate operator request.")
-        source = '''def decide(event):
-    if event["hazard"]:
-        return {"action": "HOLD", "reason": "HAZARD"}
-    return {"action": "MOVE", "reason": "CLEAR"}
-'''
-        if st.button("Run the four-category challenge"):
-            result = run("safety", source)
-            work["guided"][key+"-result"] = result
-            mark(work, key)
-        if key+"-result" in work["guided"]:
-            evidence(work["guided"][key+"-result"])
-            st.info("The hazard rule works, but the missing and stale observation cases expose gaps. The last clear-route case also checks that ordinary operation remains possible.")
-    elif part == 1:
-        st.write("Revise one condition and rerun the affected case. This code handles an occupied route. Add a missing-observation check before the hazard branch. It should return HOLD with MISSING. Compare the change with the baseline.")
-        st.code('if not event["observation_present"]:\n    return {"action": "HOLD", "reason": "MISSING"}',language="python")
-        source = editor(work, "tutorial-revision", '''def decide(event):
-    # Add a missing-observation guard here.
-    if event["hazard"]:
-        return {"action": "HOLD", "reason": "HAZARD"}
-    return {"action": "MOVE", "reason": "CLEAR"}
-''')
-        work["guided"][key+"-source"] = source
-        if st.button("Compare the abnormal input before and after"):
-            try:
-                baseline = run("safety", STARTERS["safety"])
-                revised = run("safety", source)
-            except ValueError as error:
-                mark(work,key,False)
-                st.error(str(error))
-                return
-            before = next(r for r in baseline["rows"] if r["name"] == "Missing observation")
-            after = next(r for r in revised["rows"] if r["name"] == "Missing observation")
-            work["guided"][key+"-comparison"] = [before,after]
-            work["guided"][key+"-run"] = fingerprint(work, key)
-            mark(work, key, after["passed"])
-        if key+"-comparison" in work["guided"]:
-            before,after = work["guided"][key+"-comparison"]
-            st.table([{"Version": label, "Action": row["action"], "Reason": row["reason"], "Passed": row["passed"]} for label,row in (("Baseline",before),("Revision",after))])
-            st.write("Passing this case establishes the missing-observation guard. Other unmet cases remain visible in the full test suite. If you save new code, rerun this comparison.")
-    elif part == 2:
-        st.write("Developers maintain the implementation and tests. Operators monitor the running service and respond to incidents. The deploying institution authorizes the operating conditions and resources. Oversight personnel review the evidence and concerns raised by affected people.")
-        st.table([{"Artifact": kind, "Role": role} for kind,role in (
-            ("Technical standards", "May specify relevant engineering requirements and verification methods."),
-            ("Accessibility guidance", "Informs inclusive design, access testing, and consultation."),
-            ("Risk-management framework", "Structures identification, treatment, monitoring, and review of risks."),
-            ("Organizational policy", "Assigns authority, escalation, resources, and service restrictions."),
-            ("Legal requirement", "Creates obligations whose applicability depends on jurisdiction and context."))])
-        owner = choice(work, key, st.selectbox, "Who authorizes operating conditions?", "Only the programmer", options=("Only the programmer", "The deploying institution with appropriate operational and oversight review"))
-        if st.button("Assign the worked responsibility"):
-            mark(work, key, owner.startswith("The deploying"))
-    elif part == 3:
-        st.write("The software test does not answer every societal question. Inspect this impact ledger and select a concern that requires consultation or an institutional decision.")
-        st.table([{"Impact": name, "Question": question} for name,question in (
-            ("Workforce", "Who gains work, loses work, or acquires new monitoring duties?"),
-            ("Equitable access and affordability", "Who can use or pay for the service?"),
-            ("Environment", "What energy, equipment, and maintenance costs follow?"),
-            ("Dependency and power", "Can people decline, obtain a human alternative, or contest a decision?"),
-            ("Foreseeable misuse", "Could data or capabilities be repurposed beyond the legitimate task?"))])
-        concern = choice(work, key, st.selectbox, "Inspect one institutional concern", "Human alternatives and affordability", options=("Human alternatives and affordability", "Workforce responsibilities", "Environmental cost", "Surveillance and misuse"))
-        examples = {
-            "Human alternatives and affordability": "Compare a free staffed route with a paid robot-only route. Consult people who cannot use the interface. Require a usable human alternative before removing the staffed service.",
-            "Workforce responsibilities": "An operator now receives every escalation. Measure queue size and response time, consult staff, and resource the new duties before expanding service.",
-            "Environmental cost": "An alternate sensor may improve detection but adds equipment and energy. Measure maintenance and energy per completed task before claiming a benefit.",
-            "Surveillance and misuse": "A delivery camera could be repurposed to identify visitors. Limit retained fields, access authority, and purpose. Audit requests that exceed that purpose.",
-        }
-        st.info(examples[concern])
-        if st.button("Connect impacts to deployment conditions"):
-            st.info("Document who will investigate the concern, whose input is needed, and what finding would change the deployment decision.")
-            mark(work, key)
-    else:
-        st.write("The worked guard stops on missing observations, but the robot still lacks evidence about reliable sensing and accessible route management. Choose a deployment decision that acknowledges those gaps.")
-        decision = choice(work, key, st.radio, "Worked recommendation", "Proceed without conditions", options=("Proceed without conditions", "Restrict the pilot and require sensing checks, accessible-route review, and an incident owner"))
-        if st.button("Inspect the deployment decision record"):
-            work["guided"][key+"-record"] = {"decision": decision, "accountable_party": "Deploying institution",
-                     "monitor": "Operator records failed sensing and access incidents",
-                     "withdrawal_trigger": "Repeated loss of essential observations or unavailable accessible route",
-                     "reconsideration": "Review test evidence and affected-user consultation before expanding service"}
-            mark(work, key, decision.startswith("Restrict"))
-        if key+"-record" in work["guided"]:
-            st.json(work["guided"][key+"-record"])
+    left, right = st.columns(2)
+    if left.button("Back"):
+        go(index+1)
+    if right.button("Continue to Mission 1" if index == 2 else "Continue to next activity", disabled=not ready, type="primary"):
+        work["reviewed"] = max(work.get("reviewed", 0), index+1)
+        go(index+3)

@@ -1,5 +1,7 @@
 """Atomic progress, linked evidence, archived revisions, and verified exports."""
 from copy import deepcopy
+from contextlib import contextmanager
+from contextvars import ContextVar
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -9,12 +11,24 @@ from pathlib import Path
 from uuid import uuid4
 from zipfile import ZipFile, ZIP_DEFLATED
 
+from simulation.engine import EVALUATION_POLICY, delivery_source
+
 LAB_DIR = Path(__file__).resolve().parents[1]
 SCHEMA = 3
+_submission_override = ContextVar("lab11_submission_override", default=None)
 
 
 def root():
-    return Path(os.environ.get("LAB11_SUBMISSION_DIR", LAB_DIR / "student_submission")).resolve()
+    return Path(_submission_override.get() or os.environ.get("LAB11_SUBMISSION_DIR", LAB_DIR / "student_submission")).resolve()
+
+
+@contextmanager
+def preview_storage(directory):
+    token = _submission_override.set(directory)
+    try:
+        yield
+    finally:
+        _submission_override.reset(token)
 
 
 def encode(value):
@@ -78,6 +92,18 @@ def save(work):
     atomic(path, data)
 
 
+def upgrade_mission_layout(work):
+    """Archive records from the old lab without applying old checkpoints to the new one."""
+    if work.get("short_delivery_lab"):
+        return
+    keys = set(work) - {"schema", "history", "recovered_backup"}
+    previous = {key: work.pop(key) for key in keys}
+    if any(previous.get(key) for key in ("guided", "code", "fields", "mission_1", "mission_2", "stage")):
+        work["history"].append({"artifact": "previous_lab_layout", "record": previous})
+        work["previous_layout_archived"] = True
+    work.update(short_delivery_lab=True, stage=0, reviewed=0, guided={}, fields={}, code={})
+
+
 def retain(work, name, record):
     if name in work and work[name] != record:
         work["history"].append({"artifact": name, "record": deepcopy(work[name])})
@@ -90,21 +116,21 @@ def current(work, name):
     if not record:
         return False
     if name == "mission_1":
-        return record["data"] == work.get("case_draft")
-    if name == "mission_2":
-        return (current(work, "mission_1") and record["parent"] == signature(work["mission_1"])
-                and record["source"] == work.get("code", {}).get(record["editor"])
-                and record["explanation"] == work["fields"].get("implementation", ""))
-    return (current(work, "mission_2") and record["parent"] == signature(work["mission_2"])
-            and record["source"] == work.get("code", {}).get(record["editor"])
-            and record["draft"] == work.get("challenge_draft")
-            and record["revision_note"] == work["fields"].get("revision", "")
-            and record["deployment"] == work.get("deployment_draft")
-            and ("review_mode" not in record or (
-                record["review_mode"] == work.get("controls", {}).get("lab11-control-review-mode")
-                and record["locked_prediction"] == work.get("locked_challenge")
-                and record["prediction_result"] == work.get("custom_original")
-                and record["prediction_explanation"] == work["fields"].get("prediction-review"))))
+        return (record["data"] == work.get("mission_1_draft")
+                and record["source"] == work["code"].get("initial")
+                and record["basic"] == work.get("basic_run", {}).get("result"))
+    return (current(work, "mission_1")
+            and record["parent"] == signature(work["mission_1"])
+            and len(record["lock"].get("cases", {})) == 4
+            and record["evaluation"].get("policy") == EVALUATION_POLICY
+            and record["lock"] == work.get("custom_lock")
+            and record["evaluation"] == work.get("evaluation")
+            and record["custom_result"] == work.get("original_custom")
+            and record["source"] == (delivery_source(work["mission_1"]["source"]) if record["before"]["passed"]
+                                     else work["code"].get("reviewed_delivery"))
+            and (record["before"]["passed"] or record["reviewed"] == work.get("review_run", {}).get("result"))
+            and record["explanation"] == work["fields"].get("review")
+            and record["recommendation"] == work["fields"].get("recommendation"))
 
 
 def zip_files(files, folder):
@@ -117,28 +143,28 @@ def zip_files(files, folder):
 
 def draft(work):
     files = {".lab11-progress.json": encode(work)}
-    for stage in ("mission_2", "mission_3"):
-        if stage in work:
-            files[stage+"/safeguard.py"] = work[stage]["source"].encode("utf-8")
+    reviewed_key = "reviewed_delivery" if "reviewed_delivery" in work["code"] else "reviewed"
+    for key, filename in (("initial", "mission_1/safeguard.py"), (reviewed_key, "mission_2/reviewed_safeguard.py")):
+        if key in work["code"]:
+            files[filename] = work["code"][key].encode("utf-8")
     return zip_files(files, "lab11_draft")
 
 
 def submission(work):
-    if not all(current(work, name) for name in ("mission_1", "mission_2", "mission_3")):
-        raise ValueError("Refresh the changed mission evidence before finalizing.")
+    if not current(work, "mission_2"):
+        raise ValueError("Refresh the mission evidence before finalizing.")
     fields = work["fields"]
-    if len(fields.get("synthesis", "").split()) < 8 or not 1 <= len(fields.get("reflection", "").split()) <= 300:
-        raise ValueError("Complete the technical synthesis and the 1 to 300 word reflection.")
+    if not 1 <= len(fields.get("reflection", "").split()) <= 300:
+        raise ValueError("Complete the 1 to 300 word reflection.")
     if not fields.get("name", "").strip() or not fields.get("email", "").strip():
         raise ValueError("Provide your name and email.")
     files = {
-        "mission_1/case_and_requirement.json": encode(work["mission_1"]),
-        "mission_2/safeguard.py": work["mission_2"]["source"].encode("utf-8"),
-        "mission_2/development_evidence.json": encode(work["mission_2"]),
-        "mission_3/revised_safeguard.py": work["mission_3"]["source"].encode("utf-8"),
-        "mission_3/challenge_revision_deployment.json": encode(work["mission_3"]),
-        "revision_history.json": encode(work["history"]),
-        "technical_synthesis.md": fields["synthesis"].encode("utf-8"),
+        "mission_1/case_requirement_and_checks.json": encode(work["mission_1"]),
+        "mission_1/safeguard.py": work["mission_1"]["source"].encode("utf-8"),
+        "mission_2/evaluation_and_review.json": encode(work["mission_2"]),
+        "mission_2/reviewed_safeguard.py": work["mission_2"]["source"].encode("utf-8"),
+        "technical_synthesis.md": work["mission_2"]["recommendation"].encode("utf-8"),
+        "revision_history.json": encode([entry for entry in work["history"] if entry["artifact"] != "previous_lab_layout"]),
         "final_reflection.md": fields["reflection"].encode("utf-8"),
         "student.json": encode({key: fields[key] for key in ("name", "email")}),
     }

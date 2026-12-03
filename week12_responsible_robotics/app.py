@@ -3,29 +3,22 @@ import argparse
 import importlib.metadata
 from tempfile import TemporaryFile
 
-from cases import CASES
-from lab.storage import LAB_DIR, current, draft, export, load, matches, root, save, submission, zip_files
-from simulation.engine import STARTERS, event, execute, run
-from ui import text
+from lab.storage import current, draft, export, load, matches, preview_storage, root, save, submission, upgrade_mission_layout, zip_files
+from simulation.engine import BASIC, STARTER, run
 from lab_config import LAB
 
-STAGES = ("Introduction", "Preflight", "Concern to requirement", "Safety and privacy",
-          "Access, explanation, and unequal errors", "Challenge and deployment",
-          "Mission 1 · Case and requirement", "Mission 2 · Implement", "Mission 3 · Challenge and deployment",
-          "Synthesis and submission")
-SYNTHESIS = ("Trace your chosen concern from the affected stakeholders and ethical justification through the requirement, "
-             "implemented safeguard, and test evidence. How did your revision or justified retain decision affect the behavior, what remains unresolved, "
-             "and how does that support your deployment recommendation?")
-
+STAGES = ("Introduction", "Preflight", "Activity 1 · Evidence and authority", "Activity 2 · Decisions and effects",
+          "Activity 3 · Repair and deployment", "Mission 1 · Analyze and implement",
+          "Mission 2 · Evaluate and revise", "Reflection and submission")
 
 def limit(work):
     reviewed = work.get("reviewed", 0)
-    if reviewed < 4:
+    if reviewed < 3:
         return reviewed+2
-    for stage, name in ((6,"mission_1"), (7,"mission_2"), (8,"mission_3")):
+    for stage, name in ((5,"mission_1"), (6,"mission_2")):
         if not current(work,name):
             return stage
-    return 9
+    return 7
 
 
 def preflight(work, go):
@@ -41,10 +34,9 @@ def preflight(work, go):
             except importlib.metadata.PackageNotFoundError:
                 checks.append({"Check":package,"Ready":False,"Detail":"Install requirements.txt in this Python environment."})
         try:
-            row = execute("safety",lambda _:{"action":"MOVE","reason":"CLEAR"},event(),{"position":0,"records":[]})
-            assert row["after"]["position"] == 1
-            assert len(CASES) == 4
-            checks.append({"Check":"Cases and executable harness","Ready":True,"Detail":"Four supplied cases and a tested state transition."})
+            result = run(STARTER, BASIC)
+            assert result["rows"][0]["passed"] and not result["rows"][1]["passed"]
+            checks.append({"Check":"Executable harness","Ready":True,"Detail":"The starter moved on the clear route and exposed the occupied-route failure."})
         except Exception as error:
             checks.append({"Check":"Cases and executable harness","Ready":False,"Detail":str(error)})
         try:
@@ -75,25 +67,22 @@ def preflight(work, go):
 def final(work, go):
     import streamlit as st
     from lab.final_reflection import render_final_reflection, RESPONSE_KEY
-    from ui import filled
-    st.title("Synthesis and submission")
-    text(work,"synthesis",SYNTHESIS,height=200)
+    st.title("Reflection and submission")
+    st.caption("Plan for 10 minutes. Your Mission 2 recommendation is your technical synthesis.")
     st.session_state.setdefault("responses",{RESPONSE_KEY:work["fields"].get("reflection","")})
     reflection_ready = render_final_reflection(st)
     work["fields"]["reflection"] = st.session_state.responses[RESPONSE_KEY]
     work["fields"]["name"] = st.text_input("Name",value=work["fields"].get("name",""))
     work["fields"]["email"] = st.text_input("Student email",value=work["fields"].get("email",""))
     checks = [
-        ("Current case analysis and requirement",current(work,"mission_1")),
-        ("Current working implementation and development evidence",current(work,"mission_2")),
-        ("Current challenge, reviewed policy, and deployment recommendation",current(work,"mission_3")),
-        ("Technical synthesis",filled(work["fields"].get("synthesis",""))),
+        ("Current case, requirement, and initial implementation",current(work,"mission_1")),
+        ("Current evaluation, reviewed code, and recommendation",current(work,"mission_2")),
         ("Individual reflection of 1 to 300 words",reflection_ready),
         ("Name and email",bool(work["fields"]["name"].strip() and work["fields"]["email"].strip())),
     ]
     st.table([{"Requirement":label,"Status":"Ready" if ready else "Still to complete"} for label,ready in checks])
     files = submission(work) if all(ready for _,ready in checks) else {}
-    if st.button("Save complete submission",disabled=not files,type="primary"):
+    if st.button("Save submission",disabled=not files,type="primary"):
         try:
             export(files)
             st.success(f"Submission saved to {root()}")
@@ -108,14 +97,13 @@ def final(work, go):
     with st.expander("Commit the saved submission to your course fork"):
         st.write("From your repository root, run these commands. The ZIP is a backup, not an upload. Inspect the files in the GitHub commit and submit its link. If Git reports a conflict, preserve your work and send the output to the instructor.")
         st.code('git status\ngit add week12_responsible_robotics/student_submission\ngit commit -m "Submit Lab 11"\ngit push origin main',language="bash")
-    if st.button("Back to Mission 3"):
-        go(8)
+    if st.button("Back to Mission 2"):
+        go(6)
 
 
 def run_app():
     import streamlit as st
-    from pages.guided import render as guided
-    from pages.missions import mission_one,mission_two,mission_three
+    from pages.faculty import instructor_controls
     st.set_page_config(page_title=LAB.title,layout="wide")
     if "lab11_work" not in st.session_state:
         try:
@@ -123,14 +111,28 @@ def run_app():
         except (ValueError,OSError) as error:
             st.error(str(error))
             return
+        upgrade_mission_layout(st.session_state.lab11_work)
         if st.session_state.lab11_work.get("stage",0)>1:
             st.session_state.lab11_resume = st.session_state.lab11_work["stage"]
         st.session_state.lab11_scroll = True
     work = st.session_state.lab11_work
+    upgrade_mission_layout(work)
+    preview = instructor_controls(work, STAGES)
+    if preview is None:
+        render_guide(work)
+    else:
+        with preview_storage(preview["directory"].name):
+            render_guide(preview["work"], faculty=True)
+
+
+def render_guide(work, *, faculty=False):
+    import streamlit as st
+    from pages.guided import render as guided
+    from pages.missions import mission_one,mission_two
     checks = st.session_state.get("lab11_checks",[])
     environment_ready = bool(checks) and all(row["Ready"] for row in checks)
-    maximum = limit(work) if environment_ready else 1
-    resume = st.session_state.get("lab11_resume")
+    maximum = len(STAGES) - 1 if faculty else limit(work) if environment_ready else 1
+    resume = None if faculty else st.session_state.get("lab11_resume")
     stage = 1 if resume is not None else min(work.get("stage",0),maximum)
 
     def go(target):
@@ -151,27 +153,24 @@ def run_app():
     st.sidebar.caption("Draft backup includes unfinished work and archived revisions.")
     if work.get("recovered_backup"):
         st.warning("The guide recovered its last readable backup. Review your latest work before continuing.")
+    if work.get("previous_layout_archived"):
+        st.info("Earlier work is preserved in your draft backup. This version uses a new set of checkpoints.")
     if stage == 0:
         st.title(LAB.title)
-        st.write("Choose a robotics case, justify a requirement, implement a safeguard, and challenge its behavior. Finish by explaining what the evidence supports and who remains responsible. Work individually.")
-        from ui import flow,scene
-        scene()
-        flow(("Case","Ethical justification","Requirement","Code","Observed evidence","Deployment decision"))
-        st.write("Begin with the preflight and four guided activities. In class, use the first 40 minutes for setup and the beginning of the guided work. Continue the remaining activities and three missions independently.")
-        st.write("Each case supplies the capabilities, incident, stakeholders, and restrictions. Your Python changes the simulated actions, data records, interaction access, or assistance decisions. The final recommendation must also address responsibilities beyond the implemented rule.")
-        st.write("Use the on-page controls and buttons. Tutorial checkpoints do not require written submissions. In the missions, save Python before running. Written edits save when they reach the guide, usually after you leave a field. A saved run retains its inputs and source. Changing a requirement or saved policy requires fresh downstream evidence.")
+        st.write("Work individually. The lab imagines two robots at Hunter College, CUNY’s 68th Street campus. An inventory robot checks shelves in the Leon and Toby Cooperman Library, and a delivery robot uses a skybridge over Lexington Avenue. You’ll use these fictional scenarios to explore how safeguards work, then build and test one yourself.")
+        st.caption("The robots, operating rules, and events are fictional teaching examples.")
+        st.markdown("1. **Preflight · 5 minutes.** Check execution and saving.\n2. **Guided learning · 45 minutes.** Complete three 15-minute pages. No written answers.\n3. **Mission 1 · 30 minutes.** Analyze the case, define a requirement, and save a first implementation.\n4. **Mission 2 · 45 minutes.** Evaluate the implementation, revise and retest if needed, and recommend operating conditions.\n5. **Reflection and submission · 10 minutes.** Complete the shared reflection and save your work.")
+        st.write("Use Save Python before testing. The guide saves your responses and evidence as you work.")
         if st.button("Begin · Preflight",type="primary"):
             go(1)
     elif stage == 1:
         preflight(work,go)
-    elif stage<=5:
+    elif stage<=4:
         guided(stage-2,work,go)
-    elif stage==6:
+    elif stage==5:
         mission_one(work,go)
-    elif stage==7:
+    elif stage==6:
         mission_two(work,go)
-    elif stage==8:
-        mission_three(work,go)
     else:
         final(work,go)
     try:
@@ -188,11 +187,9 @@ def main():
     parser.add_argument("--smoke-test",action="store_true")
     args=parser.parse_args()
     if args.smoke_test:
-        assert len(CASES)==4
-        for kind,source in STARTERS.items():
-            result=run(kind,source)
-            assert result["rows"] and not result["passed"]
-        print("Lab 11 case, baseline, and executable harness smoke test passed.")
+        result = run(STARTER, BASIC)
+        assert result["rows"][0]["passed"] and not result["rows"][1]["passed"]
+        print("Lab 11 delivery baseline and executable harness smoke test passed.")
     else:
         run_app()
 

@@ -16,8 +16,9 @@ case "$lab" in
   week08_vision_perception) domain=28 ;;
   week09_planning_navigation) domain=29 ;;
   week10_foundation_models) domain=""; uses_ros=false ;;
+  week12_responsible_robotics) domain=""; uses_ros=false ;;
   week11_hri_evaluation) domain=31 ;;
-  *) echo "Usage: course-lab {week01_ros_foundations|week03_motion_frames_ai|week06_slam_localization|week08_vision_perception|week09_planning_navigation|week10_foundation_models|week11_hri_evaluation}" >&2; exit 2 ;;
+  *) echo "Usage: course-lab {week01_ros_foundations|week03_motion_frames_ai|week06_slam_localization|week08_vision_perception|week09_planning_navigation|week10_foundation_models|week11_hri_evaluation|week12_responsible_robotics}" >&2; exit 2 ;;
 esac
 
 root="/workspace/$lab"
