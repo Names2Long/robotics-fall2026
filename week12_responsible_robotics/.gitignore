@@ -1,6 +1,8 @@
 .streamlit/
 __pycache__/
 .pytest_cache/
-student_submission/*
-!student_submission/.gitkeep
+runtime/
+.venv/
+student_submission/.lab11-progress*.json
+student_submission/**/*.tmp
 

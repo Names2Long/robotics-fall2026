@@ -1,10 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
-from lab_config import LAB
-
-
 PROMPTS = (
     "What did this activity make you think about regarding your own interests in robotics, computing, engineering, or related work?",
     "How did this activity affect your motivation to do similar kinds of work in the future?",
@@ -38,45 +33,10 @@ def render_final_reflection(st) -> bool:
     )
     responses[RESPONSE_KEY] = answer
     st.session_state["responses"] = responses
-    saved = st.button(
-        "Save reflection and update word count",
-        key="save.final.course_reflection",
-    )
     words = word_count(answer)
     st.caption(f"{words}/{MAX_WORDS} words")
-    if saved:
-        st.success("Reflection saved and word count updated.")
     if words == 0:
-        st.info(
-            "Complete the reflection, then select Save reflection and update word count. "
-            "You can also press Ctrl+Enter while typing."
-        )
+        st.info("Complete the reflection before saving the submission.")
     elif words > MAX_WORDS:
         st.error(f"Shorten the reflection by {words - MAX_WORDS} words.")
     return 1 <= words <= MAX_WORDS
-
-
-def write_final_reflection(st) -> Path:
-    answer = str(st.session_state.get("responses", {}).get(RESPONSE_KEY, "")).strip()
-    words = word_count(answer)
-    if not 1 <= words <= MAX_WORDS:
-        raise ValueError("Final reflection must contain 1–300 words.")
-    root = Path(__file__).resolve().parents[1] / LAB.submission_directory
-    root.mkdir(parents=True, exist_ok=True)
-    lines = [
-        "# Final reflection",
-        "",
-        "Respond to any or all of these prompts:",
-        "",
-        *(f"{index}. {prompt}" for index, prompt in enumerate(PROMPTS, 1)),
-        "",
-        "## Response",
-        "",
-        answer,
-        "",
-        f"_Word count: {words}_",
-        "",
-    ]
-    path = root / "final_reflection.md"
-    path.write_text("\n".join(lines), encoding="utf-8")
-    return path

@@ -29,6 +29,15 @@ class SharedRosEnvironmentTests(unittest.TestCase):
         self.assertEqual(len(domains), len(ROS_LABS))
         self.assertEqual(len(domains), len(set(domains)))
 
+    def test_python_labs_are_registered_without_ros_workspaces(self):
+        launcher=(ROOT/"docker/scripts/course-lab").read_text(encoding="utf-8")
+        for name in ("week10_foundation_models","week12_responsible_robotics"):
+            self.assertIn(name+') domain=""; uses_ros=false ;;',launcher)
+            self.assertIn(name,launcher.split('Usage: course-lab',1)[1])
+        readme=(ROOT/"week12_responsible_robotics/README.md").read_text(encoding="utf-8")
+        self.assertIn('ros_course.ps1 lab week12_responsible_robotics',readme)
+        self.assertIn('ros_course.sh lab week12_responsible_robotics',readme)
+
     def test_lab_launcher_records_the_streamlit_process(self):
         launcher = (ROOT / "docker/scripts/course-lab").read_text(encoding="utf-8")
         self.assertNotIn('(cd "$root" && nohup', launcher)

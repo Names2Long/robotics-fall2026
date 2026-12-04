@@ -1,10 +1,11 @@
 # Instructor notes
 
-This lab deliberately uses explicit course requirements so students can see configurations pass and fail. Present those requirements as scenario constraints, not universal moral or technical truths.
+The 135-minute schedule is a planning target. Use a timed student walkthrough before treating it as a measured workload.
 
-Mission 1 models utility and residual privacy risk rather than claiming to measure them empirically. Mission 2 uses test conditions rather than demographic essentialism and assumes perfect review of abstained fixture cases; require students to challenge that assumption. Mission 3 uses simplified policy checks and is not a safety certification.
+Use **Instructor controls** in the sidebar to unlock and jump to any guided page. Preview writes to separate temporary storage. Configure `instructor_password` in the ignored lab `.streamlit/secrets.toml` or set `LAB11_INSTRUCTOR_PASSWORD` in the Streamlit environment.
 
-Grade traceability across four links: concern → engineering change → measured consequence → justified revision. A student should not pass by repeating principles without connecting them to exact settings and scenario evidence.
+The guided storage and aisle examples execute synthetic state changes. Assess the difference between a declared decision and the observed effect. The small fairness table is a worked example about observation conditions.
 
-Ask who bears the cost of each intervention: people denied assistance, people incorrectly approached, reviewers handling uncertain cases, operators managing data, and users adapting to conservative robot behavior.
+The delivery starter deliberately permits override before other checks. The basic suite omits that combination and missing observations. A correct full policy holds for missing observations and occupied routes regardless of an ordinary override and permits clear observed travel. Review the named reason and position effects. Both the supplied and custom cases must pass after any revision. Students whose first code passes may retain it with an evidence-based explanation.
 
+Assess the case-specific justification using the student’s chosen ethical lens, the concrete requirement, matched evaluation, and the strength and limits of the deployment recommendation. The recommendation is the technical synthesis. Policy processes have a four-second runtime limit. The lab uses a local simulation, so results do not certify physical deployment.

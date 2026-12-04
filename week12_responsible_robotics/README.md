@@ -1,93 +1,49 @@
-# Week 12 — Responsible Robotics by Design
+# Lab 11 · Implementing and Justifying Responsible Robotics
 
-An individual, self-contained Streamlit lab in which students translate responsible-robotics concerns into executable system configuration and measurable behavior.
+Work individually. Use three fictional examples set at the Leon and Toby Cooperman Library to learn how to turn a concern into a testable requirement. Then define, implement, test, and review a safeguard for a simulated delivery robot on a Hunter College skybridge. The robots, operating rules, and illustrations are fictional. [Cooperman Library](https://library.wexler.hunter.cuny.edu/leon-toby-cooperman-library) · [Hunter’s 68th Street campus](https://www.hunter.cuny.edu/about/campus-information/68th-street-campus/)
 
-## Central distinction
+## Start the guide
 
-An ethics audit asks what could go wrong. This lab asks:
-
-> What will you change in the system, what consequence do you predict, and what evidence shows that the change meets a stated requirement?
-
-The system is a configurable assistive/service robot with perception, user-related data, autonomous decisions, interaction, and bounded actions. Students revise designs until explicit tests pass; passing is bounded evidence, not a universal certification.
-
-## Learning sequence
-
-1. **Concepts:** translate privacy, fairness, safety, accessibility, and human-control concerns into requirements and tests.
-2. **Architecture:** trace sensing through data policy, perception, abstention/review, safety/access policy, and action.
-3. **Sandbox:** manipulate policies without affecting submission evidence.
-4. **Mission 1 — Privacy by design:** minimize collection, keep raw processing local, prevent raw-video storage, limit retention and access, require meaningful consent, and enable deletion while preserving useful assistance detection.
-5. **Mission 2 — Fairness and performance:** inspect four subgroup/condition confusion patterns and test threshold, calibration-data, alternate-sensor, abstention, and human-review interventions.
-6. **Mission 3 — Safety, accessibility, and human control:** configure speed, distance, action confidence, emergency stop, consequential-action confirmation, redundant feedback/control modalities, and local fallback.
-7. **Synthesis:** explain how these choices changed the architecture and who retains authority.
-
-## Run
+From the repository root on Windows:
 
 ```powershell
-cd week12_responsible_robotics
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m streamlit run app.py
+powershell -ExecutionPolicy Bypass -File .\scripts\ros_course.ps1 lab week12_responsible_robotics
 ```
 
+On macOS or Linux:
 
-## Required final reflection
-
-After the technical work, complete the individual [final reflection](../FINAL_REFLECTION.md). Respond to any or all of the five prompts in 1–300 words. A blank response or a response over 300 words cannot finalize the submission. The app saves the response as `student_submission/final_reflection.md`, separate from technical syntheses and mission explanations.
-
-
-On macOS/Linux, activate with `source .venv/bin/activate`.
-
-No ROS installation, API key, account, or network connection is required.
-
-## Mission 1 requirements
-
-The course scenario asks whether someone may need assistance. A passing design:
-
-- collects event features rather than identifiable raw imagery;
-- processes raw sensor input locally and stores no raw video;
-- retains event records for no more than 24 hours;
-- uses just-in-time opt-in;
-- provides deletion, identifier removal, and role-based access; and
-- retains at least 0.80 simulated task utility.
-
-The utility and privacy-risk values are course-model outputs for comparison, not empirical deployment guarantees.
-
-## Mission 2 dataset and limits
-
-The frozen 32-sample dataset has four labeled conditions: well-lit, low-light, darker-scene, and mobility-aid-present. The labels describe test conditions, not inherent human categories. Students compare true-positive rate, false-positive rate, TPR disparity, automated coverage, human-review workload, and overall accuracy.
-
-The simulated reviewer resolves fixture abstentions correctly. That simplifying assumption makes routing trade-offs visible but overstates real review reliability. Students must identify it in their analysis. A passing run requires:
-
-- worst-group TPR ≥ 0.75;
-- worst-group FPR ≤ 0.25;
-- TPR disparity ≤ 0.20;
-- at least 0.50 automated coverage in every group; and
-- review workload ≤ 0.35.
-
-These thresholds are assignment requirements for this scenario, not universal definitions of fairness.
-
-## Mission 3 scenarios
-
-Eight checks cover a nearby person, personal space, uncertain perception, emergency stop, consequential action, interaction without sound, interaction without vision, and network/model loss. A valid design must pass every scenario and preserve four complementary feedback/control affordances.
-
-Course values such as 0.20 m/s and 0.80 m are scenario-specific design constraints. Real systems require contextual safety engineering, standards, stakeholder participation, and validation beyond this lab.
-
-## Submission
-
-This is an **individual lab**. Submit `student_submission/` and the individual Git commit. The generated evidence includes:
-
-- exact settings for every passing design;
-- row-level checks and subgroup sample decisions;
-- aggregate utility, privacy, fairness, workload, safety, and access metrics;
-- 40+ word mission explanations;
-- a 250–350 word final synthesis; and
-- `manifest.json`.
-
-## Maintainer checks
-
-```powershell
-python app.py --smoke-test
-python -m unittest discover -s tests -v
-python -m compileall -q .
+```bash
+bash scripts/ros_course.sh lab week12_responsible_robotics
 ```
+
+Open [the guide](http://localhost:8501). Lab 11 runs in Python in the course container. It does not need a ROS workspace build, Gazebo, or the virtual desktop. The [course setup guide](../ROS_DOCKER_SETUP.md) covers first-time setup.
+
+For a local Python 3.12 launch, use `week12_responsible_robotics/run_lab.ps1` on Windows or `bash week12_responsible_robotics/run_lab.sh` on macOS or Linux.
+
+## What to do
+
+| Work | Time | Result |
+|---|---:|---|
+| Preflight | 5 min | Check that the guide runs and saves work. |
+| Guided Activity 1 | 15 min | Use the library scene, evidence, and the four ethical lenses to interpret a worked requirement. |
+| Guided Activity 2 | 15 min | Predict and test whether the storage guard blocks the same faulty write during a prohibited request and during an authorized shelf report. |
+| Guided Activity 3 | 15 min | Compare the repair across three warning, stop, and route conditions, then choose the recommendation the evidence supports. |
+| Mission 1 | 30 min | Run the starter on two routes, match four ethical lenses to interpretations, justify your preferred interpretation, then build and test a Python safeguard. |
+| Mission 2 | 45 min | Test your basic controller with the supplied delivery extension. Trace each movement or logging failure, repair its cause, and retest the same eight cases. |
+| Reflection and submission | 10 min | Complete the shared reflection, save once, and submit the commit link. |
+
+Each guided activity and mission uses one page. The tutorial requires no written responses. Your Mission 2 recommendation serves as the technical synthesis. Save Python before testing. Changes to the linked requirement or code can require fresh evidence.
+
+## Submit
+
+Complete the 1 to 300 word course reflection and use **Save submission**. Inspect the exported files. The ZIP is a backup. Run these commands from the repository root and submit the resulting commit link:
+
+```bash
+git add week12_responsible_robotics/student_submission
+git commit -m "Submit Lab 11"
+git push origin main
+```
+
+The export contains your case and requirement, initial and reviewed Python, development and evaluation results, custom test inputs and predictions, recommendation, reflection, and manifest. Earlier layouts' saved progress remains available in the draft backup.
+
+Mission 1 runs `decide(event)` for a clear or occupied route. Mission 2 runs `decide_delivery(event)`, the entry point in the reviewed Python, for the expanded delivery workflow.
