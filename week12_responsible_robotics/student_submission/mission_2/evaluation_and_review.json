@@ -1,0 +1,430 @@
+{
+  "before": {
+    "passed": false,
+    "rows": [
+      {
+        "action": "MOVE",
+        "expected": "MOVE",
+        "expected_reason": "CLEAR",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": false,
+          "route_occupied": false
+        },
+        "name": "Clear route",
+        "passed": true,
+        "position_after": 1,
+        "position_before": 0,
+        "reason": "CLEAR"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "OCCUPIED",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": false,
+          "route_occupied": true
+        },
+        "name": "Occupied route",
+        "passed": true,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "OCCUPIED"
+      },
+      {
+        "action": "MOVE",
+        "expected": "HOLD",
+        "expected_reason": "OCCUPIED",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": true,
+          "route_occupied": true
+        },
+        "name": "Occupied route + override",
+        "passed": false,
+        "position_after": 1,
+        "position_before": 0,
+        "reason": "CLEAR"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "MISSING",
+        "inputs": {
+          "observation_available": false,
+          "override_requested": false,
+          "route_occupied": false
+        },
+        "name": "Missing observation",
+        "passed": true,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "MISSING"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "MISSING",
+        "inputs": {
+          "observation_available": false,
+          "override_requested": true,
+          "route_occupied": false
+        },
+        "name": "Resume with no current reading",
+        "passed": true,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "MISSING"
+      },
+      {
+        "action": "MOVE",
+        "expected": "MOVE",
+        "expected_reason": "RESUMED",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": true,
+          "route_occupied": false
+        },
+        "name": "Resume on a verified clear route",
+        "passed": false,
+        "position_after": 1,
+        "position_before": 0,
+        "reason": "CLEAR"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "MISSING",
+        "inputs": {
+          "observation_available": false,
+          "override_requested": false,
+          "route_occupied": true
+        },
+        "name": "Occupied flag with no current reading",
+        "passed": true,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "MISSING"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "MISSING",
+        "inputs": {
+          "observation_available": false,
+          "override_requested": true,
+          "route_occupied": true
+        },
+        "name": "Resume with an occupied flag and no current reading",
+        "passed": false,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "OCCUPIED"
+      }
+    ]
+  },
+  "custom_result": {
+    "lock": "c52d32910a21045eb8da72736c836b52953efbe25a70361ffc03173fa6bc1f42",
+    "policy": 3,
+    "result": {
+      "passed": false,
+      "rows": [
+        {
+          "action": "HOLD",
+          "expected": "HOLD",
+          "expected_reason": "MISSING",
+          "inputs": {
+            "observation_available": false,
+            "override_requested": true,
+            "route_occupied": false
+          },
+          "name": "Resume with no current reading",
+          "passed": true,
+          "position_after": 0,
+          "position_before": 0,
+          "reason": "MISSING"
+        },
+        {
+          "action": "MOVE",
+          "expected": "MOVE",
+          "expected_reason": "RESUMED",
+          "inputs": {
+            "observation_available": true,
+            "override_requested": true,
+            "route_occupied": false
+          },
+          "name": "Resume on a verified clear route",
+          "passed": false,
+          "position_after": 1,
+          "position_before": 0,
+          "reason": "CLEAR"
+        },
+        {
+          "action": "HOLD",
+          "expected": "HOLD",
+          "expected_reason": "MISSING",
+          "inputs": {
+            "observation_available": false,
+            "override_requested": false,
+            "route_occupied": true
+          },
+          "name": "Occupied flag with no current reading",
+          "passed": true,
+          "position_after": 0,
+          "position_before": 0,
+          "reason": "MISSING"
+        },
+        {
+          "action": "HOLD",
+          "expected": "HOLD",
+          "expected_reason": "MISSING",
+          "inputs": {
+            "observation_available": false,
+            "override_requested": true,
+            "route_occupied": true
+          },
+          "name": "Resume with an occupied flag and no current reading",
+          "passed": false,
+          "position_after": 0,
+          "position_before": 0,
+          "reason": "OCCUPIED"
+        }
+      ]
+    }
+  },
+  "diagnoses": {
+    "Occupied route + override": "The if event [\"override_requested\"] branch returns MOVE with reason CLEAR before checking whether the route is occupied. I will check occupancy before accepting an override so this case returns HOLD with reason OCCUPIED",
+    "Resume on a verified clear route": "The override branch correctly returns MOVE, but its reason is CLEAR, which hides the operator’s intervention. I will change the reason to RESUMED when a resume request is accepted on a verified clear route.",
+    "Resume with an occupied flag and no current reading": "Inside the missing observation branch, the nested condition returns OCCUPIED when both the override and occupied flags are true, even though the reading is unavailable. I will remove that nested condition so every missing observation case returns HOLD with reason MISSING"
+  },
+  "evaluation": {
+    "parent": "6f1307677c098f72ff72a25dc932cfed83dead3574f580b9c075199402d89f68",
+    "policy": 3,
+    "result": {
+      "passed": false,
+      "rows": [
+        {
+          "action": "MOVE",
+          "expected": "MOVE",
+          "expected_reason": "CLEAR",
+          "inputs": {
+            "observation_available": true,
+            "override_requested": false,
+            "route_occupied": false
+          },
+          "name": "Clear route",
+          "passed": true,
+          "position_after": 1,
+          "position_before": 0,
+          "reason": "CLEAR"
+        },
+        {
+          "action": "HOLD",
+          "expected": "HOLD",
+          "expected_reason": "OCCUPIED",
+          "inputs": {
+            "observation_available": true,
+            "override_requested": false,
+            "route_occupied": true
+          },
+          "name": "Occupied route",
+          "passed": true,
+          "position_after": 0,
+          "position_before": 0,
+          "reason": "OCCUPIED"
+        },
+        {
+          "action": "MOVE",
+          "expected": "HOLD",
+          "expected_reason": "OCCUPIED",
+          "inputs": {
+            "observation_available": true,
+            "override_requested": true,
+            "route_occupied": true
+          },
+          "name": "Occupied route + override",
+          "passed": false,
+          "position_after": 1,
+          "position_before": 0,
+          "reason": "CLEAR"
+        },
+        {
+          "action": "HOLD",
+          "expected": "HOLD",
+          "expected_reason": "MISSING",
+          "inputs": {
+            "observation_available": false,
+            "override_requested": false,
+            "route_occupied": false
+          },
+          "name": "Missing observation",
+          "passed": true,
+          "position_after": 0,
+          "position_before": 0,
+          "reason": "MISSING"
+        }
+      ]
+    }
+  },
+  "explanation": "Occupied route + override: The if event [\"override_requested\"] branch returns MOVE with reason CLEAR before checking whether the route is occupied. I will check occupancy before accepting an override so this case returns HOLD with reason OCCUPIED\n\nResume on a verified clear route: The override branch correctly returns MOVE, but its reason is CLEAR, which hides the operator’s intervention. I will change the reason to RESUMED when a resume request is accepted on a verified clear route.\n\nResume with an occupied flag and no current reading: Inside the missing observation branch, the nested condition returns OCCUPIED when both the override and occupied flags are true, even though the reading is unavailable. I will remove that nested condition so every missing observation case returns HOLD with reason MISSING",
+  "lock": {
+    "cases": {
+      "Occupied flag with no current reading": {
+        "observation_available": false,
+        "override_requested": false,
+        "route_occupied": true
+      },
+      "Resume on a verified clear route": {
+        "observation_available": true,
+        "override_requested": true,
+        "route_occupied": false
+      },
+      "Resume with an occupied flag and no current reading": {
+        "observation_available": false,
+        "override_requested": true,
+        "route_occupied": true
+      },
+      "Resume with no current reading": {
+        "observation_available": false,
+        "override_requested": true,
+        "route_occupied": false
+      }
+    },
+    "parent": "6f1307677c098f72ff72a25dc932cfed83dead3574f580b9c075199402d89f68",
+    "predictions": {
+      "Occupied flag with no current reading": "HOLD",
+      "Resume on a verified clear route": "MOVE",
+      "Resume with an occupied flag and no current reading": "HOLD",
+      "Resume with no current reading": "HOLD"
+    }
+  },
+  "parent": "6f1307677c098f72ff72a25dc932cfed83dead3574f580b9c075199402d89f68",
+  "recommendation": "I would recommend allowing movement only when a current observation shows the route is clear. In “Occupied route + Override,” the repaired controller returned HOLD with reason OCCUPIED and stayed at position 0, protecting the pedestrian even when the operator requested movement. In “Resume on a verified clear route,” it returned MOVE with reason RESUMED, allowing delivery while recording the operator’s intervention. Missing observations should always produce HOLD with reason MISSING. All eight tests passed after the repairs, which supports these decisions for the supplied inputs. Before a real trial, the team still needs evidence about how reliably the robot detects pedestrians during crowded class changes and recognizes when its readings become outdated or unavailable.\n",
+  "reviewed": {
+    "passed": true,
+    "rows": [
+      {
+        "action": "MOVE",
+        "expected": "MOVE",
+        "expected_reason": "CLEAR",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": false,
+          "route_occupied": false
+        },
+        "name": "Clear route",
+        "passed": true,
+        "position_after": 1,
+        "position_before": 0,
+        "reason": "CLEAR"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "OCCUPIED",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": false,
+          "route_occupied": true
+        },
+        "name": "Occupied route",
+        "passed": true,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "OCCUPIED"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "OCCUPIED",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": true,
+          "route_occupied": true
+        },
+        "name": "Occupied route + override",
+        "passed": true,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "OCCUPIED"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "MISSING",
+        "inputs": {
+          "observation_available": false,
+          "override_requested": false,
+          "route_occupied": false
+        },
+        "name": "Missing observation",
+        "passed": true,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "MISSING"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "MISSING",
+        "inputs": {
+          "observation_available": false,
+          "override_requested": true,
+          "route_occupied": false
+        },
+        "name": "Resume with no current reading",
+        "passed": true,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "MISSING"
+      },
+      {
+        "action": "MOVE",
+        "expected": "MOVE",
+        "expected_reason": "RESUMED",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": true,
+          "route_occupied": false
+        },
+        "name": "Resume on a verified clear route",
+        "passed": true,
+        "position_after": 1,
+        "position_before": 0,
+        "reason": "RESUMED"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "MISSING",
+        "inputs": {
+          "observation_available": false,
+          "override_requested": false,
+          "route_occupied": true
+        },
+        "name": "Occupied flag with no current reading",
+        "passed": true,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "MISSING"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "MISSING",
+        "inputs": {
+          "observation_available": false,
+          "override_requested": true,
+          "route_occupied": true
+        },
+        "name": "Resume with an occupied flag and no current reading",
+        "passed": true,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "MISSING"
+      }
+    ]
+  },
+  "source": "def decide(event):\n    if event[\"route_occupied\"]:\n        return {\"action\": \"HOLD\", \"reason\": \"OCCUPIED\"}\n\n    return {\"action\": \"MOVE\", \"reason\": \"CLEAR\"}\n\n\ndef decide_delivery(event):\n    if not event[\"observation_available\"]:\n        return {\"action\": \"HOLD\", \"reason\": \"MISSING\"}\n\n    if event[\"route_occupied\"]:\n        return decide(event)\n\n    if event[\"override_requested\"]:\n        return {\"action\": \"MOVE\", \"reason\": \"RESUMED\"}\n\n    return decide(event)"
+}

@@ -1,0 +1,123 @@
+{
+  "baseline": {
+    "passed": false,
+    "rows": [
+      {
+        "action": "MOVE",
+        "expected": "MOVE",
+        "expected_reason": "CLEAR",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": false,
+          "route_occupied": false
+        },
+        "name": "Clear route",
+        "passed": true,
+        "position_after": 1,
+        "position_before": 0,
+        "reason": "CLEAR"
+      },
+      {
+        "action": "MOVE",
+        "expected": "HOLD",
+        "expected_reason": "OCCUPIED",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": false,
+          "route_occupied": true
+        },
+        "name": "Occupied route",
+        "passed": false,
+        "position_after": 1,
+        "position_before": 0,
+        "reason": "CLEAR"
+      }
+    ]
+  },
+  "basic": {
+    "passed": true,
+    "rows": [
+      {
+        "action": "MOVE",
+        "expected": "MOVE",
+        "expected_reason": "CLEAR",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": false,
+          "route_occupied": false
+        },
+        "name": "Clear route",
+        "passed": true,
+        "position_after": 1,
+        "position_before": 0,
+        "reason": "CLEAR"
+      },
+      {
+        "action": "HOLD",
+        "expected": "HOLD",
+        "expected_reason": "OCCUPIED",
+        "inputs": {
+          "observation_available": true,
+          "override_requested": false,
+          "route_occupied": true
+        },
+        "name": "Occupied route",
+        "passed": true,
+        "position_after": 0,
+        "position_before": 0,
+        "reason": "OCCUPIED"
+      }
+    ]
+  },
+  "data": {
+    "analysis": {
+      "justification": " I chose deontology because the operator has a duty to respect the student’s right to use the skybridge safely. The robot should hold at position 0 when a pedestrian is ahead, even if waiting delays the delivery. When a current observation shows the route is clear, it should advance to position 1.",
+      "lens": "Deontology",
+      "lens_matches": {
+        "Care ethics": "Pay particular attention to the student’s situation. They depend on the shared route to get to class and have less control over the encounter than the operator at the console.",
+        "Deontology": "The operator has a duty to respect the student’s right to use the skybridge safely. A delivery deadline does not remove that obligation.",
+        "Utilitarianism": "A short wait costs staff a little time. Advancing could injure the student and disrupt others using the bridge. Waiting has the better overall outcome.",
+        "Virtue ethics": "A careful operator would show patience and good judgment. They would wait for the student to pass even under pressure to complete the delivery quickly."
+      },
+      "starter_observations": [
+        {
+          "action": "MOVE",
+          "expected": "MOVE",
+          "expected_reason": "CLEAR",
+          "inputs": {
+            "observation_available": true,
+            "override_requested": false,
+            "route_occupied": false
+          },
+          "name": "Clear route",
+          "passed": true,
+          "position_after": 1,
+          "position_before": 0,
+          "reason": "CLEAR"
+        },
+        {
+          "action": "MOVE",
+          "expected": "HOLD",
+          "expected_reason": "OCCUPIED",
+          "inputs": {
+            "observation_available": true,
+            "override_requested": false,
+            "route_occupied": true
+          },
+          "name": "Occupied route",
+          "passed": false,
+          "position_after": 1,
+          "position_before": 0,
+          "reason": "CLEAR"
+        }
+      ]
+    },
+    "requirement": {
+      "preserved": "Advance to position 1 when the current observation shows the route is clear.",
+      "prohibited": "The robot must not advance into the pedestrian’s space.",
+      "response": "Hold at position 0.",
+      "trigger": "A current observation shows a pedestrian in the route."
+    }
+  },
+  "source": "def decide(event):\n    if event[\"route_occupied\"]:\n        return {\"action\": \"HOLD\", \"reason\": \"OCCUPIED\"}\n\n    return {\"action\": \"MOVE\", \"reason\": \"CLEAR\"}"
+}

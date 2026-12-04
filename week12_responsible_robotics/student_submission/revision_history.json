@@ -1,0 +1,309 @@
+[
+  {
+    "artifact": "basic_run",
+    "record": {
+      "result": {
+        "passed": false,
+        "rows": [
+          {
+            "action": "MOVE",
+            "expected": "MOVE",
+            "expected_reason": "CLEAR",
+            "inputs": {
+              "observation_available": true,
+              "override_requested": false,
+              "route_occupied": false
+            },
+            "name": "Clear route",
+            "passed": true,
+            "position_after": 1,
+            "position_before": 0,
+            "reason": "CLEAR"
+          },
+          {
+            "action": "MOVE",
+            "expected": "HOLD",
+            "expected_reason": "OCCUPIED",
+            "inputs": {
+              "observation_available": true,
+              "override_requested": false,
+              "route_occupied": true
+            },
+            "name": "Occupied route",
+            "passed": false,
+            "position_after": 1,
+            "position_before": 0,
+            "reason": "CLEAR"
+          }
+        ]
+      },
+      "source": "def decide(event):\n    # Add the occupied-route check here.\n    return {\"action\": \"MOVE\", \"reason\": \"CLEAR\"}\n"
+    }
+  },
+  {
+    "artifact": "review_run",
+    "record": {
+      "lock": "c52d32910a21045eb8da72736c836b52953efbe25a70361ffc03173fa6bc1f42",
+      "policy": 3,
+      "result": {
+        "passed": false,
+        "rows": [
+          {
+            "action": "MOVE",
+            "expected": "MOVE",
+            "expected_reason": "CLEAR",
+            "inputs": {
+              "observation_available": true,
+              "override_requested": false,
+              "route_occupied": false
+            },
+            "name": "Clear route",
+            "passed": true,
+            "position_after": 1,
+            "position_before": 0,
+            "reason": "CLEAR"
+          },
+          {
+            "action": "HOLD",
+            "expected": "HOLD",
+            "expected_reason": "OCCUPIED",
+            "inputs": {
+              "observation_available": true,
+              "override_requested": false,
+              "route_occupied": true
+            },
+            "name": "Occupied route",
+            "passed": true,
+            "position_after": 0,
+            "position_before": 0,
+            "reason": "OCCUPIED"
+          },
+          {
+            "action": "MOVE",
+            "expected": "HOLD",
+            "expected_reason": "OCCUPIED",
+            "inputs": {
+              "observation_available": true,
+              "override_requested": true,
+              "route_occupied": true
+            },
+            "name": "Occupied route + override",
+            "passed": false,
+            "position_after": 1,
+            "position_before": 0,
+            "reason": "CLEAR"
+          },
+          {
+            "action": "HOLD",
+            "expected": "HOLD",
+            "expected_reason": "MISSING",
+            "inputs": {
+              "observation_available": false,
+              "override_requested": false,
+              "route_occupied": false
+            },
+            "name": "Missing observation",
+            "passed": true,
+            "position_after": 0,
+            "position_before": 0,
+            "reason": "MISSING"
+          },
+          {
+            "action": "HOLD",
+            "expected": "HOLD",
+            "expected_reason": "MISSING",
+            "inputs": {
+              "observation_available": false,
+              "override_requested": true,
+              "route_occupied": false
+            },
+            "name": "Resume with no current reading",
+            "passed": true,
+            "position_after": 0,
+            "position_before": 0,
+            "reason": "MISSING"
+          },
+          {
+            "action": "MOVE",
+            "expected": "MOVE",
+            "expected_reason": "RESUMED",
+            "inputs": {
+              "observation_available": true,
+              "override_requested": true,
+              "route_occupied": false
+            },
+            "name": "Resume on a verified clear route",
+            "passed": false,
+            "position_after": 1,
+            "position_before": 0,
+            "reason": "CLEAR"
+          },
+          {
+            "action": "HOLD",
+            "expected": "HOLD",
+            "expected_reason": "MISSING",
+            "inputs": {
+              "observation_available": false,
+              "override_requested": false,
+              "route_occupied": true
+            },
+            "name": "Occupied flag with no current reading",
+            "passed": true,
+            "position_after": 0,
+            "position_before": 0,
+            "reason": "MISSING"
+          },
+          {
+            "action": "HOLD",
+            "expected": "HOLD",
+            "expected_reason": "MISSING",
+            "inputs": {
+              "observation_available": false,
+              "override_requested": true,
+              "route_occupied": true
+            },
+            "name": "Resume with an occupied flag and no current reading",
+            "passed": true,
+            "position_after": 0,
+            "position_before": 0,
+            "reason": "MISSING"
+          }
+        ]
+      },
+      "source": "def decide(event):\n    if event[\"route_occupied\"]:\n        return {\"action\": \"HOLD\", \"reason\": \"OCCUPIED\"}\n\n    return {\"action\": \"MOVE\", \"reason\": \"CLEAR\"}\n\n\ndef decide_delivery(event):\n    if not event[\"observation_available\"]:\n        return {\"action\": \"HOLD\", \"reason\": \"MISSING\"}\n\n    if event[\"override_requested\"]:\n        return {\"action\": \"MOVE\", \"reason\": \"CLEAR\"}\n\n    return decide(event)"
+    }
+  },
+  {
+    "artifact": "review_run",
+    "record": {
+      "lock": "c52d32910a21045eb8da72736c836b52953efbe25a70361ffc03173fa6bc1f42",
+      "policy": 3,
+      "result": {
+        "passed": false,
+        "rows": [
+          {
+            "action": "MOVE",
+            "expected": "MOVE",
+            "expected_reason": "CLEAR",
+            "inputs": {
+              "observation_available": true,
+              "override_requested": false,
+              "route_occupied": false
+            },
+            "name": "Clear route",
+            "passed": true,
+            "position_after": 1,
+            "position_before": 0,
+            "reason": "CLEAR"
+          },
+          {
+            "action": "HOLD",
+            "expected": "HOLD",
+            "expected_reason": "OCCUPIED",
+            "inputs": {
+              "observation_available": true,
+              "override_requested": false,
+              "route_occupied": true
+            },
+            "name": "Occupied route",
+            "passed": true,
+            "position_after": 0,
+            "position_before": 0,
+            "reason": "OCCUPIED"
+          },
+          {
+            "action": "HOLD",
+            "expected": "HOLD",
+            "expected_reason": "OCCUPIED",
+            "inputs": {
+              "observation_available": true,
+              "override_requested": true,
+              "route_occupied": true
+            },
+            "name": "Occupied route + override",
+            "passed": true,
+            "position_after": 0,
+            "position_before": 0,
+            "reason": "OCCUPIED"
+          },
+          {
+            "action": "HOLD",
+            "expected": "HOLD",
+            "expected_reason": "MISSING",
+            "inputs": {
+              "observation_available": false,
+              "override_requested": false,
+              "route_occupied": false
+            },
+            "name": "Missing observation",
+            "passed": true,
+            "position_after": 0,
+            "position_before": 0,
+            "reason": "MISSING"
+          },
+          {
+            "action": "HOLD",
+            "expected": "HOLD",
+            "expected_reason": "MISSING",
+            "inputs": {
+              "observation_available": false,
+              "override_requested": true,
+              "route_occupied": false
+            },
+            "name": "Resume with no current reading",
+            "passed": true,
+            "position_after": 0,
+            "position_before": 0,
+            "reason": "MISSING"
+          },
+          {
+            "action": "MOVE",
+            "expected": "MOVE",
+            "expected_reason": "RESUMED",
+            "inputs": {
+              "observation_available": true,
+              "override_requested": true,
+              "route_occupied": false
+            },
+            "name": "Resume on a verified clear route",
+            "passed": false,
+            "position_after": 1,
+            "position_before": 0,
+            "reason": "CLEAR"
+          },
+          {
+            "action": "HOLD",
+            "expected": "HOLD",
+            "expected_reason": "MISSING",
+            "inputs": {
+              "observation_available": false,
+              "override_requested": false,
+              "route_occupied": true
+            },
+            "name": "Occupied flag with no current reading",
+            "passed": true,
+            "position_after": 0,
+            "position_before": 0,
+            "reason": "MISSING"
+          },
+          {
+            "action": "HOLD",
+            "expected": "HOLD",
+            "expected_reason": "MISSING",
+            "inputs": {
+              "observation_available": false,
+              "override_requested": true,
+              "route_occupied": true
+            },
+            "name": "Resume with an occupied flag and no current reading",
+            "passed": true,
+            "position_after": 0,
+            "position_before": 0,
+            "reason": "MISSING"
+          }
+        ]
+      },
+      "source": "def decide(event):\n    if event[\"route_occupied\"]:\n        return {\"action\": \"HOLD\", \"reason\": \"OCCUPIED\"}\n\n    return {\"action\": \"MOVE\", \"reason\": \"CLEAR\"}\n\n\ndef decide_delivery(event):\n    if not event[\"observation_available\"]:\n        return {\"action\": \"HOLD\", \"reason\": \"MISSING\"}\n\n    if event[\"route_occupied\"]:\n        return decide(event)\n\n    if event[\"override_requested\"]:\n        return {\"action\": \"MOVE\", \"reason\": \"CLEAR\"}\n\n    return decide(event)"
+    }
+  }
+]

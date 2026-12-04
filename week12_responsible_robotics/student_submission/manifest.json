@@ -1,34 +1,14 @@
 {
-  "schema_version": 1,
-  "lab_id": "week12_responsible_robotics",
-  "generated_at": "2026-12-02T10:03:25.775813+00:00",
-  "student": {
-    "name": "Ishraq Chowdhury",
-    "email": "ASIL.CHOWDHURY41@stu-mail.hunter.cuny.edu"
-  },
-  "completed_missions": [
-    "mission_1",
-    "mission_2",
-    "mission_3"
-  ],
-  "checked_run_ids": {
-    "mission_1": "28487cfbc7b8",
-    "mission_2": "3eb9358982a3",
-    "mission_3": "f335fd34d998"
-  },
-  "files": [
-    ".gitkeep",
-    "autosave/responses.json",
-    "autosave/responses.md",
-    "final_reflection.md",
-    "mission_1/explanation.md",
-    "mission_1/run.csv",
-    "mission_1/submission.json",
-    "mission_2/explanation.md",
-    "mission_2/run.csv",
-    "mission_2/submission.json",
-    "mission_3/explanation.md",
-    "mission_3/run.csv",
-    "mission_3/submission.json"
-  ]
+  "lab": "week12_responsible_robotics",
+  "schema": 3,
+  "sha256": {
+    "final_reflection.md": "1763c5ab300d935ebab8d6b1dd0ad1626a542614e6aa00af3a1b039698f6393d",
+    "mission_1/case_requirement_and_checks.json": "6f1307677c098f72ff72a25dc932cfed83dead3574f580b9c075199402d89f68",
+    "mission_1/safeguard.py": "d624637000bb25d78c4b79481a6eaf81501e7627540d28c291fbb77f789239c0",
+    "mission_2/evaluation_and_review.json": "39d25c66b0f9533d270416b218745fe6fa8c9ca2ea6906795a3ed9f63aedd7b2",
+    "mission_2/reviewed_safeguard.py": "223764c895d263ecd7ef8e545e209ce010e9be28db0900ad07543345474397cc",
+    "revision_history.json": "e7a1a54d8e50e8a89af52f8aef0b90cbd8d70fce9107ace9ef4404c00be28367",
+    "student.json": "1f74e0bb7b1c5d3af00b65983773b377bc248e61c519aa81d485cc3b4b889bc5",
+    "technical_synthesis.md": "9e8389bea591f288963cb3f930fa3c9d674c18c4d397f953b75b60d415ce6f18"
+  }
 }
